@@ -4,9 +4,9 @@ import { supabase } from '../../lib/supabase.js';
 import { fetchSeasonalTheme, setSeasonalThemeCache } from '../../lib/seasonalThemeCache.js';
 
 const PRESETS = [
-  { id: 'forest-red', name: 'Natal clássico', description: 'Verde profundo, vermelho e creme.', colors: { pageBackground:'#fffcf6', surface:'#f5ebdd', text:'#29251f', mutedText:'#756c62', primary:'#23462f', secondary:'#b74a42', buttonBackground:'#23462f', buttonText:'#ffffff', highlightBackground:'#f0d8d4', highlightText:'#23462f', border:'#e7d8c9' } },
-  { id: 'forest-gold', name: 'Natal dourado', description: 'Verde floresta, dourado e tons quentes.', colors: { pageBackground:'#faf8f1', surface:'#f2ebdd', text:'#28271f', mutedText:'#777466', primary:'#33452f', secondary:'#b99a54', buttonBackground:'#33452f', buttonText:'#ffffff', highlightBackground:'#e9dfc6', highlightText:'#33452f', border:'#e3ddcc' } },
-  { id: 'winter-blue', name: 'Inverno', description: 'Azul frio, gelo e branco.', colors: { pageBackground:'#f7fafc', surface:'#eaf1f5', text:'#202a32', mutedText:'#687681', primary:'#24445b', secondary:'#8cafc3', buttonBackground:'#24445b', buttonText:'#ffffff', highlightBackground:'#d9e7ef', highlightText:'#24445b', border:'#dce5eb' } },
+  { id: 'forest-red', name: 'Natal clássico', description: 'Verde profundo, vermelho e creme.', colors: { pageBackground:'#fffcf6', surface:'#f5ebdd', text:'#29251f', mutedText:'#756c62', primary:'#23462f', secondary:'#b74a42', buttonBackground:'#23462f', buttonHoverBackground:'#172f20', buttonText:'#ffffff', highlightBackground:'#f0d8d4', highlightText:'#23462f', border:'#e7d8c9' } },
+  { id: 'forest-gold', name: 'Natal dourado', description: 'Verde floresta, dourado e tons quentes.', colors: { pageBackground:'#faf8f1', surface:'#f2ebdd', text:'#28271f', mutedText:'#777466', primary:'#33452f', secondary:'#b99a54', buttonBackground:'#33452f', buttonHoverBackground:'#1d2b20', buttonText:'#ffffff', highlightBackground:'#e9dfc6', highlightText:'#33452f', border:'#e3ddcc' } },
+  { id: 'winter-blue', name: 'Inverno', description: 'Azul frio, gelo e branco.', colors: { pageBackground:'#f7fafc', surface:'#eaf1f5', text:'#202a32', mutedText:'#687681', primary:'#24445b', secondary:'#8cafc3', buttonBackground:'#24445b', buttonHoverBackground:'#162d3d', buttonText:'#ffffff', highlightBackground:'#d9e7ef', highlightText:'#24445b', border:'#dce5eb' } },
 ];
 
 const COLOR_FIELDS = [
@@ -16,7 +16,8 @@ const COLOR_FIELDS = [
   ['mutedText', 'Textos secundários', 'Altera descrições, legendas e informações auxiliares.'],
   ['primary', 'Cor principal', 'Altera elementos de identidade, cabeçalho, links e áreas de destaque.'],
   ['secondary', 'Cor secundária', 'Altera detalhes decorativos, etiquetas e pequenos realces.'],
-  ['buttonBackground', 'Fundo dos botões', 'Altera o fundo dos botões de ação.'],
+  ['buttonBackground', 'Fundo dos botões', 'Altera o fundo normal dos botões de ação.'],
+  ['buttonHoverBackground', 'Fundo dos botões ao passar o mouse ou tocar', 'Altera a cor de destaque dos botões no hover, ao tocar ou ao receber foco.'],
   ['buttonText', 'Texto dos botões', 'Altera a cor dos textos dentro dos botões.'],
   ['highlightBackground', 'Fundo dos destaques', 'Altera vitrines, banners e blocos em evidência.'],
   ['highlightText', 'Texto dos destaques', 'Altera o texto dentro das vitrines e áreas em evidência.'],
@@ -157,7 +158,7 @@ export default function SeasonalSettings() {
               <div className="seasonal-preview-copy">
                 <strong style={{ color: customization.colors.primary }}>Título de exemplo</strong>
                 <span style={{ color: customization.colors.mutedText }}>Texto secundário e descrição do conteúdo.</span>
-                <button type="button" style={{ background: customization.colors.buttonBackground, color: customization.colors.buttonText }}>Botão de ação</button>
+                <button type="button" className="seasonal-preview-button" style={{ background: customization.colors.buttonBackground, color: customization.colors.buttonText }}>Passe o mouse ou toque aqui</button>
               </div>
             </div>
           </div>
