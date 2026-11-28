@@ -13,7 +13,7 @@ function readSessionCache() {
       window.sessionStorage.removeItem(CACHE_KEY);
       return null;
     }
-    return cached.data;
+    return cached;
   } catch {
     return null;
   }
@@ -21,13 +21,13 @@ function readSessionCache() {
 
 export function getSeasonalThemeCache() {
   if (memoryCache && memoryCache.expiresAt > Date.now()) return memoryCache.data;
-  const data = readSessionCache();
-  if (!data) {
+  const cached = readSessionCache();
+  if (!cached) {
     memoryCache = null;
     return null;
   }
-  memoryCache = { data, expiresAt: Date.now() + CACHE_TTL };
-  return data;
+  memoryCache = cached;
+  return cached.data;
 }
 
 export function setSeasonalThemeCache(data) {
