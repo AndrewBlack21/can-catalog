@@ -10,7 +10,7 @@ const THEMES = new Set(['forest-red', 'forest-gold', 'winter-blue', 'custom']);
 const DEFAULT_CUSTOMIZATION = {
   colors: {
     pageBackground:'#fffcf6', surface:'#f5ebdd', text:'#29251f', mutedText:'#756c62',
-    primary:'#23462f', secondary:'#b74a42', buttonBackground:'#23462f', buttonText:'#ffffff',
+    primary:'#23462f', secondary:'#b74a42', buttonBackground:'#23462f', buttonHoverBackground:'#172f20', buttonText:'#ffffff',
     highlightBackground:'#f0d8d4', highlightText:'#23462f', border:'#e7d8c9'
   },
   decoration:'snow', snowEnabled:true, glowEnabled:true, heroImageUrl:''
@@ -18,7 +18,7 @@ const DEFAULT_CUSTOMIZATION = {
 const COLOR_VARIABLES = {
   pageBackground:'--paper', surface:'--cream', text:'--ink', mutedText:'--muted',
   primary:'--forest', secondary:'--sage', buttonBackground:'--seasonal-button-bg',
-  buttonText:'--seasonal-button-text', highlightBackground:'--seasonal-highlight-bg',
+  buttonText:'--seasonal-button-text', buttonHoverBackground:'--seasonal-button-hover-bg', highlightBackground:'--seasonal-highlight-bg',
   highlightText:'--seasonal-highlight-text', border:'--line'
 };
 const FLAKES = Array.from({ length: 26 }, (_, index) => ({
