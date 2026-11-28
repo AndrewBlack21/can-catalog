@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Snowflake } from 'lucide-react';
 import { supabase } from '../lib/supabase.js';
+import { fetchSeasonalTheme, setSeasonalThemeCache } from '../lib/seasonalThemeCache.js';
 import '../styles/seasonal.css';
 
 const DEFAULT_THEME = 'forest-red';
@@ -29,6 +30,17 @@ const FLAKES = Array.from({ length: 26 }, (_, index) => ({
   opacity: 0.38 + ((index * 17) % 55) / 100,
 }));
 
+function normalizeTheme(data) {
+  return {
+    theme: data?.theme && THEMES.has(data.theme) ? data.theme : DEFAULT_THEME,
+    customization: {
+      ...DEFAULT_CUSTOMIZATION,
+      ...(data?.customization || {}),
+      colors: { ...DEFAULT_CUSTOMIZATION.colors, ...(data?.customization?.colors || {}) },
+    },
+  };
+}
+
 export default function SeasonalExperience({ children }) {
   const location = useLocation();
   const [theme, setTheme] = useState(DEFAULT_THEME);
@@ -38,33 +50,49 @@ export default function SeasonalExperience({ children }) {
     catch { return true; }
   });
 
-  const loadTheme = useCallback(async () => {
-    if (!supabase) return;
-    const { data, error } = await supabase.from('site_seasonal_settings')
-      .select('theme, customization').eq('id', 1).maybeSingle();
-    if (!error && data) {
-      if (data.theme && THEMES.has(data.theme)) setTheme(data.theme);
-      if (data.customization) setCustomization({
-        ...DEFAULT_CUSTOMIZATION,
-        ...data.customization,
-        colors: { ...DEFAULT_CUSTOMIZATION.colors, ...(data.customization.colors || {}) },
-      });
-    }
+  const applyTheme = useCallback(data => {
+    if (!data) return;
+    const normalized = normalizeTheme(data);
+    setTheme(normalized.theme);
+    setCustomization(normalized.customization);
   }, []);
+
+  const loadTheme = useCallback(async (force = false) => {
+    if (!supabase) return;
+    try {
+      const data = await fetchSeasonalTheme(async () => {
+        const { data: settings, error } = await supabase.from('site_seasonal_settings')
+          .select('theme, customization').eq('id', 1).maybeSingle();
+        if (error) throw error;
+        return settings;
+      }, { force });
+      applyTheme(data);
+    } catch (error) {
+      console.error('Não foi possível carregar o tema sazonal:', error);
+    }
+  }, [applyTheme]);
 
   useEffect(() => {
     loadTheme();
-    const refresh = () => loadTheme();
-    const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
-    window.addEventListener('focus', refresh);
+    const refresh = event => {
+      if (event?.detail?.theme) {
+        setSeasonalThemeCache(event.detail);
+        applyTheme(event.detail);
+      } else {
+        loadTheme(true);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') loadTheme();
+    };
+    window.addEventListener('focus', () => loadTheme());
     window.addEventListener('can-seasonal-settings-updated', refresh);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.removeEventListener('focus', refresh);
       window.removeEventListener('can-seasonal-settings-updated', refresh);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [loadTheme]);
+  }, [loadTheme, applyTheme]);
 
   useEffect(() => {
     const root = document.documentElement;
