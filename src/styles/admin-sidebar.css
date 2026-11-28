@@ -1,0 +1,131 @@
+.admin-workspace {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  margin-top: 28px;
+}
+
+.admin-sidebar {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 12px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 14px;
+  background: var(--paper, #fff);
+}
+
+.admin-sidebar-label {
+  padding: 4px 10px 8px;
+  color: var(--muted, #737373);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.admin-sidebar-nav {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink, #252525);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+
+.admin-sidebar-link:hover {
+  background: var(--cream, #f5f1e8);
+}
+
+.admin-sidebar-link.active {
+  border-color: color-mix(in srgb, var(--forest, #23462f) 18%, transparent);
+  background: color-mix(in srgb, var(--forest, #23462f) 9%, var(--paper, #fff));
+  color: var(--forest, #23462f);
+}
+
+.admin-sidebar-link.is-upcoming {
+  color: var(--muted, #737373);
+  cursor: not-allowed;
+  opacity: .72;
+}
+
+.admin-sidebar-link small {
+  margin-left: auto;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: var(--cream, #f5f1e8);
+  color: var(--muted, #737373);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-workspace-content {
+  min-width: 0;
+}
+
+.admin-workspace-content > .seasonal-admin-panel {
+  margin-top: 0;
+}
+
+@media (max-width: 900px) {
+  .admin-workspace {
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 700px) {
+  .admin-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin-top: 20px;
+  }
+
+  .admin-sidebar {
+    position: static;
+    padding: 10px;
+  }
+
+  .admin-sidebar-label {
+    padding: 2px 8px 4px;
+  }
+
+  .admin-sidebar-nav {
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .admin-sidebar-link {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 42px;
+    padding: 9px 11px;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-sidebar-link {
+    transition: none;
+  }
+}

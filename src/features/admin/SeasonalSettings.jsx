@@ -1,0 +1,209 @@
+import { useEffect, useState } from 'react';
+import { Check, Palette, Snowflake, Sparkles, Image as ImageIcon, RotateCcw } from 'lucide-react';
+import { supabase } from '../../lib/supabase.js';
+import { fetchSeasonalTheme, setSeasonalThemeCache } from '../../lib/seasonalThemeCache.js';
+
+const PRESETS = [
+  { id: 'forest-red', name: 'Natal clássico', description: 'Verde profundo, vermelho e creme.', colors: { pageBackground:'#fffcf6', surface:'#f5ebdd', text:'#29251f', mutedText:'#756c62', primary:'#23462f', secondary:'#b74a42', buttonBackground:'#23462f', buttonHoverBackground:'#172f20', buttonText:'#ffffff', highlightBackground:'#f0d8d4', highlightText:'#23462f', border:'#e7d8c9' } },
+  { id: 'forest-gold', name: 'Natal dourado', description: 'Verde floresta, dourado e tons quentes.', colors: { pageBackground:'#faf8f1', surface:'#f2ebdd', text:'#28271f', mutedText:'#777466', primary:'#33452f', secondary:'#b99a54', buttonBackground:'#33452f', buttonHoverBackground:'#1d2b20', buttonText:'#ffffff', highlightBackground:'#e9dfc6', highlightText:'#33452f', border:'#e3ddcc' } },
+  { id: 'winter-blue', name: 'Inverno', description: 'Azul frio, gelo e branco.', colors: { pageBackground:'#f7fafc', surface:'#eaf1f5', text:'#202a32', mutedText:'#687681', primary:'#24445b', secondary:'#8cafc3', buttonBackground:'#24445b', buttonHoverBackground:'#162d3d', buttonText:'#ffffff', highlightBackground:'#d9e7ef', highlightText:'#24445b', border:'#dce5eb' } },
+];
+
+const COLOR_FIELDS = [
+  ['pageBackground', 'Fundo da página', 'Altera o fundo geral das telas públicas.'],
+  ['surface', 'Fundos de cards e seções', 'Altera superfícies de cards, áreas de busca e blocos de conteúdo.'],
+  ['text', 'Textos principais', 'Altera títulos, nomes de produtos e textos de leitura.'],
+  ['mutedText', 'Textos secundários', 'Altera descrições, legendas e informações auxiliares.'],
+  ['primary', 'Cor principal', 'Altera elementos de identidade, cabeçalho, links e áreas de destaque.'],
+  ['secondary', 'Cor secundária', 'Altera detalhes decorativos, etiquetas e pequenos realces.'],
+  ['buttonBackground', 'Fundo dos botões', 'Altera o fundo normal dos botões de ação.'],
+  ['buttonHoverBackground', 'Fundo dos botões ao passar o mouse ou tocar', 'Altera a cor de destaque dos botões no hover, ao tocar ou ao receber foco.'],
+  ['buttonText', 'Texto dos botões', 'Altera a cor dos textos dentro dos botões.'],
+  ['highlightBackground', 'Fundo dos destaques', 'Altera vitrines, banners e blocos em evidência.'],
+  ['highlightText', 'Texto dos destaques', 'Altera o texto dentro das vitrines e áreas em evidência.'],
+  ['border', 'Bordas e divisórias', 'Altera contornos de cards, campos e separadores.'],
+];
+
+const DEFAULTS = {
+  colors: PRESETS[0].colors,
+  decoration: 'snow',
+  snowEnabled: true,
+  glowEnabled: true,
+  heroImageUrl: '',
+};
+
+export default function SeasonalSettings() {
+  const [theme, setTheme] = useState('forest-red');
+  const [customization, setCustomization] = useState(DEFAULTS);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const data = await fetchSeasonalTheme(async () => {
+          const { data: settings, error: loadError } = await supabase
+            .from('site_seasonal_settings')
+            .select('theme, customization')
+            .eq('id', 1)
+            .maybeSingle();
+          if (loadError) throw loadError;
+          return settings;
+        });
+        if (!active) return;
+        if (data) {
+          setTheme(data.theme || 'forest-red');
+          setCustomization({ ...DEFAULTS, ...(data.customization || {}), colors: { ...DEFAULTS.colors, ...(data.customization?.colors || {}) } });
+        }
+      } catch {
+        if (active) setError('Não foi possível carregar as configurações. Confira a migration no Supabase.');
+      }
+      setLoading(false);
+    }
+    load();
+    return () => { active = false; };
+  }, []);
+
+  function choosePreset(preset) {
+    setTheme(preset.id);
+    setCustomization(current => ({ ...current, colors: { ...preset.colors } }));
+  }
+
+  function updateColor(key, value) {
+    setTheme('custom');
+    setCustomization(current => ({ ...current, colors: { ...current.colors, [key]: value } }));
+  }
+
+  function updateSetting(key, value) {
+    setCustomization(current => ({ ...current, [key]: value }));
+  }
+
+  async function saveTheme() {
+    setSaving(true);
+    setError('');
+    setNotice('');
+    const imageUrl = customization.heroImageUrl.trim();
+    if (imageUrl && !/^https:\/\//i.test(imageUrl)) {
+      setError('A imagem de fundo precisa usar um endereço HTTPS válido.');
+      setSaving(false);
+      return;
+    }
+    const { data, error: saveError } = await supabase
+      .from('site_seasonal_settings')
+      .update({ theme, customization, updated_at: new Date().toISOString() })
+      .eq('id', 1)
+      .select('id')
+      .maybeSingle();
+    if (saveError || !data) {
+      setError(saveError?.message || 'Nenhuma configuração foi atualizada. Verifique sua permissão de administrador.');
+    } else {
+      const publishedSettings = { theme, customization };
+      setSeasonalThemeCache(publishedSettings);
+      setNotice('Tema publicado. A configuração foi salva no Supabase e será compartilhada com todos os visitantes.');
+      window.dispatchEvent(new CustomEvent('can-seasonal-settings-updated', { detail: publishedSettings }));
+    }
+    setSaving(false);
+  }
+
+  return (
+    <section className="seasonal-admin-panel" aria-labelledby="seasonal-admin-title">
+      <div className="seasonal-admin-heading">
+        <div className="seasonal-admin-icon"><Palette size={19} /></div>
+        <div>
+          <span className="eyebrow"><Snowflake size={13} /> IDENTIDADE VISUAL GLOBAL</span>
+          <h2 id="seasonal-admin-title">Personalização do site</h2>
+          <p>Monte um tema completo. Ao publicar, todos os visitantes verão as mesmas cores e efeitos em qualquer dispositivo.</p>
+        </div>
+      </div>
+
+      {loading ? <p className="seasonal-admin-help">Carregando configuração...</p> : (
+        <>
+          <div className="seasonal-custom-section">
+            <h3>1. Comece por um tema pronto</h3>
+            <p>Os temas prontos preenchem as cores abaixo. Você pode ajustar qualquer cor depois.</p>
+            <div className="seasonal-palette-grid">
+              {PRESETS.map(preset => (
+                <button type="button" key={preset.id} className={theme === preset.id ? 'seasonal-palette-card selected' : 'seasonal-palette-card'} onClick={() => choosePreset(preset)} aria-pressed={theme === preset.id}>
+                  <span className="seasonal-palette-swatches">{[preset.colors.primary, preset.colors.secondary, preset.colors.surface, preset.colors.pageBackground].map(color => <i key={color} style={{ backgroundColor: color }} />)}</span>
+                  <strong>{preset.name}</strong>
+                  <small>{preset.description}</small>
+                  {theme === preset.id && <span className="seasonal-palette-check"><Check size={14} /> Selecionado</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="seasonal-custom-section">
+            <h3>2. Escolha as cores individualmente</h3>
+            <p>Cada controle explica exatamente qual parte do site será alterada. A prévia mostra as cores selecionadas.</p>
+            <div className="seasonal-color-grid">
+              {COLOR_FIELDS.map(([key, label, description]) => (
+                <label className="seasonal-color-field" key={key}>
+                  <span className="seasonal-color-label">{label}</span>
+                  <span className="seasonal-color-control">
+                    <input type="color" value={customization.colors[key]} onChange={event => updateColor(key, event.target.value)} aria-label={label} />
+                    <code>{customization.colors[key].toUpperCase()}</code>
+                  </span>
+                  <small>{description}</small>
+                </label>
+              ))}
+            </div>
+            <div className="seasonal-live-preview" style={{ background: customization.colors.pageBackground, color: customization.colors.text, borderColor: customization.colors.border }}>
+              <div className="seasonal-preview-banner" style={{ background: customization.colors.highlightBackground, color: customization.colors.highlightText }}>
+                <strong>Prévia dos destaques</strong><span>Assim ficará uma vitrine ou banner.</span>
+              </div>
+              <div className="seasonal-preview-copy">
+                <strong style={{ color: customization.colors.primary }}>Título de exemplo</strong>
+                <span style={{ color: customization.colors.mutedText }}>Texto secundário e descrição do conteúdo.</span>
+                <button type="button" className="seasonal-preview-button" style={{ background: customization.colors.buttonBackground, color: customization.colors.buttonText }}>Passe o mouse ou toque aqui</button>
+              </div>
+            </div>
+          </div>
+
+          <div className="seasonal-custom-section">
+            <h3>3. Decoração e efeitos</h3>
+            <p>Os efeitos são aplicados na camada visual do site. A preferência local de neve do visitante continua independente.</p>
+            <label className="seasonal-setting-field">
+              <span><Sparkles size={16} /> Estilo decorativo</span>
+              <select value={customization.decoration} onChange={event => updateSetting('decoration', event.target.value)}>
+                <option value="snow">Neve e flocos</option>
+                <option value="sparkles">Brilhos e estrelas</option>
+                <option value="confetti">Confetes</option>
+                <option value="none">Sem decoração</option>
+              </select>
+              <small>Define o estilo dos elementos decorativos sobre a página.</small>
+            </label>
+            <label className="seasonal-switch-row">
+              <input type="checkbox" checked={customization.snowEnabled} onChange={event => updateSetting('snowEnabled', event.target.checked)} />
+              <span><strong>Permitir neve no site</strong><small>Habilita o controle individual de neve para os visitantes. Desativar aqui remove a neve para todos.</small></span>
+            </label>
+            <label className="seasonal-switch-row">
+              <input type="checkbox" checked={customization.glowEnabled} onChange={event => updateSetting('glowEnabled', event.target.checked)} />
+              <span><strong>Realces luminosos</strong><small>Adiciona brilho sutil em banners, vitrines e elementos destacados.</small></span>
+            </label>
+          </div>
+
+          <div className="seasonal-custom-section">
+            <h3>4. Imagem de fundo opcional</h3>
+            <p>Informe uma URL HTTPS de imagem. Ela será usada no fundo do banner principal, com uma camada de cor para manter a leitura. Deixe vazio para usar apenas as cores.</p>
+            <label className="seasonal-setting-field">
+              <span><ImageIcon size={16} /> URL da imagem do banner</span>
+              <input type="url" value={customization.heroImageUrl} onChange={event => updateSetting('heroImageUrl', event.target.value)} placeholder="https://exemplo.com/imagem.jpg" />
+              <small>A imagem é decorativa; textos e botões permanecem editáveis e acessíveis.</small>
+            </label>
+          </div>
+
+          <div className="seasonal-admin-actions">
+            <button type="button" className="button button-light" onClick={() => { setTheme('forest-red'); setCustomization(DEFAULTS); }}><RotateCcw size={15} /> Restaurar padrão</button>
+            <button type="button" className="button button-dark" onClick={saveTheme} disabled={saving}>{saving ? 'Publicando...' : 'Salvar e publicar para todos'}</button>
+          </div>
+        </>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {notice && <p className="admin-success" role="status">{notice}</p>}
+    </section>
+  );
+}

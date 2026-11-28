@@ -8,6 +8,7 @@ import PrintCostPage from '../features/admin/PrintCostPage.jsx';
 import SalesPage from '../features/admin/SalesPage.jsx';
 import ExpensesPage from '../features/admin/ExpensesPage.jsx';
 import InfinitePayPage from '../features/admin/InfinitePayPage.jsx';
+import SeasonalExperience from '../components/SeasonalExperience.jsx';
 
 function BackToTop() {
   const [visible, setVisible] = useState(false);
@@ -38,6 +39,7 @@ function BackToTop() {
 
 export default function App() {
   return (
+    <SeasonalExperience>
     <>
       <Routes>
         <Route path="/" element={<CatalogPage />} />
@@ -52,5 +54,6 @@ export default function App() {
       </Routes>
       <BackToTop />
     </>
+    </SeasonalExperience>
   );
 }

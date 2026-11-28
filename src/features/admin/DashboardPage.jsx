@@ -3,12 +3,14 @@ import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, closestCenter, 
 import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Calculator, ChartNoAxesCombined, ImagePlus, LogOut, PackagePlus, Pencil, RefreshCw, Save, Search, ShieldCheck, Star, Trash2, Wallet, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Calculator, ChartNoAxesCombined, ImagePlus, LogOut, Megaphone, Package, PackagePlus, Palette, Pencil, RefreshCw, Save, Search, ShieldCheck, Star, Trash2, Wallet, X } from 'lucide-react';
 import Header from '../../components/Header.jsx';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase.js';
 import { formatCurrency } from '../../utils/formatCurrency.js';
 import { productMediaUrl } from '../../utils/productMediaUrl.js';
 import '../../styles/infinitepay.css';
+import '../../styles/admin-sidebar.css';
+import SeasonalSettings from './SeasonalSettings.jsx';
 
 const blankProduct = {
   name: '', slug: '', category_id: '', description: '', price_mode: 'fixed', price: '',
@@ -53,6 +55,7 @@ export default function DashboardPage() {
   const [publicationFilter, setPublicationFilter] = useState('all');
   const [selectedProducts, setSelectedProducts] = useState([]);
   const [bulkCategory, setBulkCategory] = useState("");
+  const [activeAdminSection, setActiveAdminSection] = useState('products');
   const navigate = useNavigate();
 
   async function loadData() {
@@ -419,6 +422,23 @@ export default function DashboardPage() {
 
   return <><Header admin/><main className="admin-main">
     <div className="admin-title-row"><div><span className="eyebrow"><ShieldCheck size={14}/> PAINEL RESTRITO</span><h1>Seu catálogo,<br/><em>sob controle.</em></h1><p>Gerencie os produtos que aparecem na vitrine CAN Group.</p></div><div className="admin-title-actions"><button className="button button-dark" onClick={() => navigate("/adm/vendas")}><ChartNoAxesCombined size={16}/> Controle de vendas</button><button className="button button-outline" onClick={() => navigate("/adm/gastos")}><Wallet size={16}/> Gastos da CAN</button><button className="button button-outline" onClick={() => navigate("/adm/orcamento-3d")}><Calculator size={16}/> Orçamento 3D</button><button className="button infinitepay-admin-link" onClick={() => navigate("/adm/infinitepay")}><span className="infinitepay-button-mark" aria-hidden="true">i</span> InfinitePay</button><button className="button button-outline" onClick={logout}><LogOut size={16}/> Sair</button></div></div>
+    <div className="admin-workspace">
+      <aside className="admin-sidebar" aria-label="Navegação do painel administrativo">
+        <span className="admin-sidebar-label">GERENCIAMENTO</span>
+        <nav className="admin-sidebar-nav">
+          <button type="button" className={activeAdminSection === 'products' ? 'admin-sidebar-link active' : 'admin-sidebar-link'} onClick={() => setActiveAdminSection('products')} aria-current={activeAdminSection === 'products' ? 'page' : undefined}>
+            <Package size={18} /><span>Produtos</span>
+          </button>
+          <button type="button" className={activeAdminSection === 'personalization' ? 'admin-sidebar-link active' : 'admin-sidebar-link'} onClick={() => setActiveAdminSection('personalization')} aria-current={activeAdminSection === 'personalization' ? 'page' : undefined}>
+            <Palette size={18} /><span>Personalização</span>
+          </button>
+          <div className="admin-sidebar-link is-upcoming" aria-disabled="true" title="Área reservada para campanhas futuras">
+            <Megaphone size={18} /><span>Campanhas</span><small>Em breve</small>
+          </div>
+        </nav>
+      </aside>
+      <div className="admin-workspace-content">
+        {activeAdminSection === 'personalization' ? <SeasonalSettings /> : <>
     <div className="stats-grid"><div className="stat-card"><span>Produtos cadastrados</span><strong>{products.length}</strong></div><div className="stat-card"><span>Publicados</span><strong>{products.filter(p => p.published).length}</strong></div><div className="stat-card"><span>Categorias ativas</span><strong>{categories.filter(c => c.active).length}</strong></div><div className="stat-card"><span>Mídias pendentes de migração</span><strong>{pendingMediaCount}</strong></div></div>
     {error && <div className="form-error" role="alert">{error}</div>}{notice && <div className="admin-success" role="status">{notice}</div>}
     <section className="admin-editor">
@@ -484,5 +504,8 @@ export default function DashboardPage() {
       </DndContext>
       {!filteredProducts.length && <div className="empty-state"><PackagePlus size={24}/><h3>Nenhuma publicação encontrada</h3><p>Altere os filtros ou cadastre um novo produto para começar.</p></div>}
     </section>
+        </>}
+      </div>
+    </div>
   </main></>;
 }
