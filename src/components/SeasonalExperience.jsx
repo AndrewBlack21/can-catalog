@@ -74,6 +74,7 @@ export default function SeasonalExperience({ children }) {
 
   useEffect(() => {
     loadTheme();
+    const onFocus = () => loadTheme();
     const refresh = event => {
       if (event?.detail?.theme) {
         setSeasonalThemeCache(event.detail);
@@ -85,10 +86,11 @@ export default function SeasonalExperience({ children }) {
     const onVisibility = () => {
       if (document.visibilityState === 'visible') loadTheme();
     };
-    window.addEventListener('focus', () => loadTheme());
+    window.addEventListener('focus', onFocus);
     window.addEventListener('can-seasonal-settings-updated', refresh);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      window.removeEventListener('focus', onFocus);
       window.removeEventListener('can-seasonal-settings-updated', refresh);
       document.removeEventListener('visibilitychange', onVisibility);
     };
