@@ -539,6 +539,7 @@ body {
 :root {
   --seasonal-button-bg: var(--forest);
   --seasonal-button-text: #ffffff;
+  --seasonal-button-hover-bg: var(--forest-deep);
   --seasonal-highlight-bg: var(--cream);
   --seasonal-highlight-text: var(--forest);
 }
@@ -554,6 +555,28 @@ a.button-primary,
 .whatsapp-mini {
   background-color: var(--seasonal-button-bg);
   color: var(--seasonal-button-text);
+  transition: background-color .2s ease, color .2s ease, transform .2s ease;
+}
+
+button.button-dark:hover,
+button.button-primary:hover,
+a.button-dark:hover,
+a.button-primary:hover,
+.product-details-link:hover,
+.whatsapp-mini:hover,
+button.button-dark:active,
+button.button-primary:active,
+a.button-dark:active,
+a.button-primary:active,
+.product-details-link:active,
+.whatsapp-mini:active,
+button.button-dark:focus-visible,
+button.button-primary:focus-visible,
+a.button-dark:focus-visible,
+a.button-primary:focus-visible,
+.product-details-link:focus-visible,
+.whatsapp-mini:focus-visible {
+  background-color: var(--seasonal-button-hover-bg);
 }
 .catalog-featured-collection,
 .hero-highlight,
@@ -691,6 +714,17 @@ a.button-primary,
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
+}
+
+.seasonal-preview-button {
+  transition: background-color .2s ease, transform .2s ease;
+}
+
+.seasonal-preview-button:hover,
+.seasonal-preview-button:active,
+.seasonal-preview-button:focus-visible {
+  background: var(--seasonal-button-hover-bg) !important;
+  transform: translateY(-1px);
 }
 .seasonal-setting-field {
   display: grid;
