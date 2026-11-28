@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Palette, Snowflake, Sparkles, Image as ImageIcon, RotateCcw } from 'lucide-react';
 import { supabase } from '../../lib/supabase.js';
+import { getSeasonalThemeCache, setSeasonalThemeCache } from '../../lib/seasonalThemeCache.js';
 
 const PRESETS = [
   { id: 'forest-red', name: 'Natal clássico', description: 'Verde profundo, vermelho e creme.', colors: { pageBackground:'#fffcf6', surface:'#f5ebdd', text:'#29251f', mutedText:'#756c62', primary:'#23462f', secondary:'#b74a42', buttonBackground:'#23462f', buttonText:'#ffffff', highlightBackground:'#f0d8d4', highlightText:'#23462f', border:'#e7d8c9' } },
@@ -41,6 +42,13 @@ export default function SeasonalSettings() {
   useEffect(() => {
     let active = true;
     async function load() {
+      const cached = getSeasonalThemeCache();
+      if (cached) {
+        setTheme(cached.theme || 'forest-red');
+        setCustomization({ ...DEFAULTS, ...(cached.customization || {}), colors: { ...DEFAULTS.colors, ...(cached.customization?.colors || {}) } });
+        setLoading(false);
+        return;
+      }
       const { data, error: loadError } = await supabase
         .from('site_seasonal_settings')
         .select('theme, customization')
@@ -51,6 +59,7 @@ export default function SeasonalSettings() {
       else if (data) {
         setTheme(data.theme || 'forest-red');
         setCustomization({ ...DEFAULTS, ...(data.customization || {}), colors: { ...DEFAULTS.colors, ...(data.customization?.colors || {}) } });
+        setSeasonalThemeCache(data);
       }
       setLoading(false);
     }
@@ -91,8 +100,10 @@ export default function SeasonalSettings() {
     if (saveError || !data) {
       setError(saveError?.message || 'Nenhuma configuração foi atualizada. Verifique sua permissão de administrador.');
     } else {
+      const publishedSettings = { theme, customization };
+      setSeasonalThemeCache(publishedSettings);
       setNotice('Tema publicado. A configuração foi salva no Supabase e será compartilhada com todos os visitantes.');
-      window.dispatchEvent(new Event('can-seasonal-settings-updated'));
+      window.dispatchEvent(new CustomEvent('can-seasonal-settings-updated', { detail: publishedSettings }));
     }
     setSaving(false);
   }
