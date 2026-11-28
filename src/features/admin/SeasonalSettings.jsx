@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase.js';
 const PALETTES = [
   { id: 'forest-red', name: 'Verde e vermelho', description: 'Natal tradicional', colors: ['#23462f', '#b74a42', '#f5ebdd'] },
   { id: 'forest-gold', name: 'Verde e dourado', description: 'Natal elegante', colors: ['#33452f', '#b99a54', '#f2ebdd'] },
-  { id: 'winter-blue', name: 'Azul e neve', description: 'Inverno contemporâneo', colors: ['#24445b', '#8c afc3'.replace(' ', ''), '#eaf1f5'] },
+  { id: 'winter-blue', name: 'Azul e neve', description: 'Inverno contemporâneo', colors: ['#24445b', '#8cafc3', '#eaf1f5'] },
 ];
 
 export default function SeasonalSettings() {
