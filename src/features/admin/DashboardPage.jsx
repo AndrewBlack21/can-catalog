@@ -9,6 +9,7 @@ import { isSupabaseConfigured, supabase } from '../../lib/supabase.js';
 import { formatCurrency } from '../../utils/formatCurrency.js';
 import { productMediaUrl } from '../../utils/productMediaUrl.js';
 import '../../styles/infinitepay.css';
+import '../../styles/admin-sidebar.css';
 import SeasonalSettings from './SeasonalSettings.jsx';
 
 const blankProduct = {
