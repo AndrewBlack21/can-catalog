@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Check, Palette, Snowflake, Sparkles, Image as ImageIcon, RotateCcw } from 'lucide-react';
 import { supabase } from '../../lib/supabase.js';
 import { fetchSeasonalTheme, setSeasonalThemeCache } from '../../lib/seasonalThemeCache.js';
+
+const HeroCropEditor = lazy(() => import('./HeroCropEditor.jsx'));
 
 const PRESETS = [
   { id: 'forest-red', name: 'Natal clássico', description: 'Verde profundo, vermelho e creme.', colors: { pageBackground:'#fffcf6', surface:'#f5ebdd', text:'#29251f', mutedText:'#756c62', primary:'#23462f', secondary:'#b74a42', buttonBackground:'#23462f', buttonHoverBackground:'#172f20', buttonText:'#ffffff', highlightBackground:'#f0d8d4', highlightText:'#23462f', border:'#e7d8c9' } },
@@ -29,7 +31,7 @@ const DEFAULTS = {
   decoration: 'snow',
   snowEnabled: true,
   glowEnabled: true,
-  heroImageUrl: '',
+  heroImageUrl: '', seasonEnabled:true, garlandEnabled:true, garlandColor:'#E3B65C', footer:{background:'#14301F',text:'#FFF4E0',highlight:'#E3B65C'}, typography:{headingFont:'Playfair Display'}, hero:{imageUrl:'',alt:'',fit:'cover',badge:''}, infinitePayFollowTheme:false,
 };
 
 export default function SeasonalSettings() {
@@ -40,6 +42,18 @@ export default function SeasonalSettings() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [heroFile, setHeroFile] = useState(null);
+  const [heroPreviewUrl, setHeroPreviewUrl] = useState('');
+  const [backgroundFile, setBackgroundFile] = useState(null);
+  const [cropEditorOpen, setCropEditorOpen] = useState(false);
+  const [cropEditorError, setCropEditorError] = useState('');
+
+  useEffect(() => {
+    if (!heroFile) { setHeroPreviewUrl(''); return undefined; }
+    const previewUrl = URL.createObjectURL(heroFile);
+    setHeroPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [heroFile]);
 
   useEffect(() => {
     let active = true;
@@ -106,16 +120,73 @@ export default function SeasonalSettings() {
       setSaving(false);
       return;
     }
+    if (!heroFile && customization.hero?.imageUrl && !customization.hero.imageUrl.startsWith('https://')) {
+      setError('A URL da imagem do Hero precisa começar com HTTPS.');
+      setSaving(false);
+      return;
+    }
+    const uploadSiteImage = async (file, action) => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Sua sessão expirou. Entre novamente.');
+      const signResponse = await fetch('/api/cloudinary-media', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ action })
+      });
+      const signed = await signResponse.json().catch(() => ({}));
+      if (!signResponse.ok) throw new Error(signed.error || 'Não foi possível preparar o upload.');
+      const body = new FormData();
+      body.append('file', file);
+      body.append('api_key', signed.apiKey);
+      body.append('timestamp', String(signed.timestamp));
+      body.append('folder', signed.folder);
+      body.append('signature', signed.signature);
+      const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body });
+      const uploaded = await uploadResponse.json().catch(() => ({}));
+      if (!uploadResponse.ok || !uploaded.secure_url) throw new Error(uploaded.error?.message || 'O Cloudinary não conseguiu enviar a imagem.');
+      return uploaded.secure_url;
+    };
+    let nextCustomization = customization;
+    if (backgroundFile) {
+      const extension = backgroundFile.name.split('.').pop()?.toLowerCase();
+      const validImage = ['image/png','image/jpeg','image/webp','image/avif'].includes(backgroundFile.type) || ['png','jpg','jpeg','webp','avif'].includes(extension);
+      if (!validImage || backgroundFile.size > 5 * 1024 * 1024) {
+        setError('Envie uma imagem de fundo PNG, JPG, WebP ou AVIF de até 5 MB.'); setSaving(false); return;
+      }
+      try { nextCustomization = { ...nextCustomization, heroImageUrl: await uploadSiteImage(backgroundFile, 'sign-background-upload') }; }
+      catch (uploadError) { setError(`Não foi possível enviar a imagem de fundo: ${uploadError.message}`); setSaving(false); return; }
+    }
+    if (heroFile) {
+      const extension = heroFile.name.split('.').pop()?.toLowerCase();
+      const validImage = ['image/png','image/jpeg','image/webp','image/avif'].includes(heroFile.type)
+        || ['png','jpg','jpeg','webp','avif'].includes(extension);
+      if (!validImage || heroFile.size > 5 * 1024 * 1024) {
+        setError('Envie uma imagem PNG, JPG, WebP ou AVIF de até 5 MB.');
+        setSaving(false);
+        return;
+      }
+      try {
+        const heroUrl = await uploadSiteImage(heroFile, 'sign-hero-upload');
+        nextCustomization = { ...nextCustomization, hero: { ...(nextCustomization.hero || {}), imageUrl: heroUrl } };
+      } catch (uploadError) {
+        setError(`Não foi possível enviar a imagem do Hero: ${uploadError.message}`);
+        setSaving(false);
+        return;
+      }
+    }
     const { data, error: saveError } = await supabase
       .from('site_seasonal_settings')
-      .update({ theme, customization, updated_at: new Date().toISOString() })
+      .update({ theme, customization: nextCustomization, updated_at: new Date().toISOString() })
       .eq('id', 1)
       .select('id')
       .maybeSingle();
     if (saveError || !data) {
       setError(saveError?.message || 'Nenhuma configuração foi atualizada. Verifique sua permissão de administrador.');
     } else {
-      const publishedSettings = { theme, customization };
+      setCustomization(nextCustomization);
+      setHeroFile(null);
+      setBackgroundFile(null);
+      const publishedSettings = { theme, customization: nextCustomization };
       setSeasonalThemeCache(publishedSettings);
       setNotice('Tema publicado. A configuração foi salva no Supabase e será compartilhada com todos os visitantes.');
       window.dispatchEvent(new CustomEvent('can-seasonal-settings-updated', { detail: publishedSettings }));
@@ -218,13 +289,48 @@ export default function SeasonalSettings() {
             <h3>4. Imagem de fundo opcional</h3>
             <p>Informe uma URL HTTPS de imagem. Ela será usada no fundo do banner principal, com uma camada de cor para manter a leitura. Deixe vazio para usar apenas as cores.</p>
             <label className="seasonal-setting-field">
-              <span><ImageIcon size={16} /> URL da imagem do banner</span>
-              <input type="url" value={customization.heroImageUrl} onChange={event => updateSetting('heroImageUrl', event.target.value)} placeholder="https://exemplo.com/imagem.jpg" />
+              <span><ImageIcon size={16} /> Enviar imagem de fundo para o Cloudinary (PNG, JPG, WebP ou AVIF — até 5 MB)</span>
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/avif" onChange={event => setBackgroundFile(event.target.files?.[0] || null)} />
+              {backgroundFile && <small>Arquivo selecionado: {backgroundFile.name}. O upload será feito ao publicar.</small>}
+            </label>
+            <label className="seasonal-setting-field">
+              <span>Ou URL HTTPS da imagem de fundo</span>
+              <input type="url" value={customization.heroImageUrl} onChange={event => { setBackgroundFile(null); updateSetting('heroImageUrl', event.target.value); }} placeholder="https://exemplo.com/imagem.jpg" />
               <small>A imagem é decorativa; textos e botões permanecem editáveis e acessíveis.</small>
             </label>
           </div>
 
-          <div className="seasonal-admin-actions">
+          <div className="seasonal-custom-section">
+<h3>5. Ambientação natalina e Hero</h3>
+<label className="seasonal-switch-row"><input type="checkbox" checked={customization.seasonEnabled !== false} onChange={event => updateSetting('seasonEnabled',event.target.checked)} /><span><strong>Ativar tema Natal</strong><small>Desliga ambientação quando desmarcado.</small></span></label>
+<label className="seasonal-switch-row"><input type="checkbox" checked={customization.garlandEnabled !== false} onChange={event => updateSetting('garlandEnabled',event.target.checked)} /><span><strong>Guirlanda luminosa</strong><small>Exibe decoração no cabeçalho e rodapé.</small></span></label>
+<label className="seasonal-color-field"><span className="seasonal-color-label">Cor da luz</span><input type="color" value={customization.garlandColor || '#E3B65C'} onChange={event => updateSetting('garlandColor',event.target.value)} /></label>
+<h4>Imagem Hero</h4>
+<label className="seasonal-setting-field"><span>Enviar imagem para o Cloudinary (PNG, JPG, WebP ou AVIF — até 5 MB)</span><input type="file" accept="image/png,image/jpeg,image/webp,image/avif" onChange={event => setHeroFile(event.target.files?.[0] || null)} /></label>
+{heroFile && <p className="seasonal-admin-help">Arquivo selecionado: {heroFile.name}. O upload será feito ao salvar e publicar.</p>}
+<label className="seasonal-setting-field"><span>Ou informe uma URL HTTPS</span><input type="url" value={customization.hero?.imageUrl || ''} onChange={event => { setHeroFile(null); updateSetting('hero',{...(customization.hero||{}),imageUrl:event.target.value}); }} placeholder="https://..." /></label>
+<label className="seasonal-setting-field"><span>Texto alternativo</span><input value={customization.hero?.alt || ''} onChange={event => updateSetting('hero',{...(customization.hero||{}),alt:event.target.value})} /></label>
+<div className="seasonal-crop-actions"><button type="button" className="button button-light" onClick={() => { setCropEditorError(''); setCropEditorOpen(true); }} disabled={!heroFile && !/^https:\/\//i.test(customization.hero?.imageUrl || '')}>Abrir editor de imagem</button><small>Recorte 16:9 com arrastar, zoom e prévia antes de publicar.</small></div><label className="seasonal-setting-field"><span>Enquadramento de exibição</span><select value={customization.hero?.fit || 'cover'} onChange={event => updateSetting('hero',{...(customization.hero||{}),fit:event.target.value})}><option value="cover">Preencher container</option><option value="contain">Mostrar imagem inteira</option></select></label><label className="seasonal-setting-field"><span>Posição horizontal: {customization.hero?.positionX ?? 50}%</span><input type="range" min="0" max="100" value={customization.hero?.positionX ?? 50} onChange={event=>updateSetting('hero',{...(customization.hero||{}),positionX:Number(event.target.value)})}/><small>0% esquerda · 50% centro · 100% direita</small></label>
+<label className="seasonal-setting-field"><span>Posição vertical: {customization.hero?.positionY ?? 50}%</span><input type="range" min="0" max="100" value={customization.hero?.positionY ?? 50} onChange={event=>updateSetting('hero',{...(customization.hero||{}),positionY:Number(event.target.value)})}/><small>0% topo · 50% centro · 100% baixo</small></label>
+{(heroFile || (customization.hero?.imageUrl && /^https:\/\//i.test(customization.hero.imageUrl))) && (
+  <div className="seasonal-hero-live-preview">
+    <div className="seasonal-hero-live-preview-heading"><strong>Prévia do Hero em tempo real</strong><span>Desktop · proporção 16:9</span></div>
+    <div className="seasonal-hero-live-preview-frame" style={{aspectRatio:'16 / 9'}}>
+      <img
+        src={heroFile ? heroPreviewUrl : customization.hero.imageUrl}
+        alt={customization.hero.alt || 'Prévia da imagem do Hero'}
+        style={{
+          width:'100%',height:'100%',display:'block',
+          objectFit:customization.hero?.fit || 'cover',
+          objectPosition:`${customization.hero?.positionX ?? 50}% ${customization.hero?.positionY ?? 50}%`
+        }}
+      />
+    </div>
+    <small>A imagem acima acompanha imediatamente os controles de enquadramento e posição. Nada é publicado até clicar em Salvar e publicar.</small>
+  </div>
+)}
+<h4>Rodapé</h4>{['background','text','highlight'].map((key,i)=><label className="seasonal-color-field" key={key}><span className="seasonal-color-label">{['Fundo','Texto','Destaque'][i]}</span><input type="color" value={customization.footer?.[key] || ['#14301F','#FFF4E0','#E3B65C'][i]} onChange={event=>updateSetting('footer',{...(customization.footer||{}),[key]:event.target.value})}/></label>)}
+</div>{cropEditorOpen && (heroPreviewUrl || customization.hero?.imageUrl) && <Suspense fallback={<p className="seasonal-admin-help">Carregando editor de imagem...</p>}><HeroCropEditor image={heroPreviewUrl || customization.hero.imageUrl} onCancel={() => setCropEditorOpen(false)} onApply={file => { setHeroFile(file); setCropEditorOpen(false); setNotice('Recorte aplicado à prévia. Publique para enviar a versão final ao Cloudinary.'); }} onError={setCropEditorError}/></Suspense>}{cropEditorError && <p className="form-error" role="alert">{cropEditorError}</p>}<div className="seasonal-admin-actions">
             <button type="button" className="button button-light" onClick={() => { setTheme('forest-red'); setCustomization(DEFAULTS); }}><RotateCcw size={15} /> Restaurar padrão</button>
             <button type="button" className="button button-dark" onClick={saveTheme} disabled={saving}>{saving ? 'Publicando...' : 'Salvar e publicar para todos'}</button>
           </div>

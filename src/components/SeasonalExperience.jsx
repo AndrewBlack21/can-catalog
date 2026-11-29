@@ -4,6 +4,7 @@ import { Snowflake } from 'lucide-react';
 import { supabase } from '../lib/supabase.js';
 import { fetchSeasonalTheme, setSeasonalThemeCache } from '../lib/seasonalThemeCache.js';
 import '../styles/seasonal.css';
+import '../styles/christmas-preview.css';
 
 const DEFAULT_THEME = 'forest-red';
 const THEMES = new Set(['forest-red', 'forest-gold', 'winter-blue', 'custom']);
@@ -13,7 +14,7 @@ const DEFAULT_CUSTOMIZATION = {
     primary:'#23462f', secondary:'#b74a42', buttonBackground:'#23462f', buttonHoverBackground:'#172f20', buttonText:'#ffffff',
     highlightBackground:'#f0d8d4', highlightText:'#23462f', border:'#e7d8c9'
   },
-  decoration:'snow', snowEnabled:true, glowEnabled:true, heroImageUrl:''
+  decoration:'snow', snowEnabled:true, glowEnabled:true, heroImageUrl:'', seasonEnabled:true, garlandEnabled:true, garlandColor:'#E3B65C', footer:{background:'#14301F',text:'#FFF4E0',highlight:'#E3B65C'}, typography:{headingFont:'Playfair Display'}, hero:{imageUrl:'',alt:'',fit:'cover',badge:''}, infinitePayFollowTheme:false
 };
 const COLOR_VARIABLES = {
   pageBackground:'--paper', surface:'--cream', text:'--ink', mutedText:'--muted',
@@ -118,6 +119,17 @@ export default function SeasonalExperience({ children }) {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.seasonalTheme = theme;
+    root.dataset.season = customization.seasonEnabled === false ? 'none' : 'natal';
+    root.dataset.garland = customization.garlandEnabled === false ? 'off' : 'on';
+    root.style.setProperty('--garland-light-color', customization.garlandColor || '#E3B65C');
+    root.style.setProperty('--footer-custom-bg', customization.footer?.background || '#14301F');
+    root.style.setProperty('--footer-custom-text', customization.footer?.text || '#FFF4E0');
+    root.style.setProperty('--footer-custom-highlight', customization.footer?.highlight || '#E3B65C');
+    const heroUrl = customization.hero?.imageUrl || '';
+    root.dataset.customHero = heroUrl.startsWith('https://') ? 'on' : 'off';
+    root.style.setProperty('--custom-hero-image', heroUrl.startsWith('https://') ? 'url("' + heroUrl.replace(/"/g, '') + '")' : 'none');
+    root.style.setProperty('--custom-hero-fit', customization.hero?.fit || 'cover');
+    root.style.setProperty('--custom-hero-position', `${customization.hero?.positionX ?? 50}% ${customization.hero?.positionY ?? 50}%`);
     root.dataset.seasonalDecoration = customization.decoration || 'snow';
     root.dataset.seasonalGlow = customization.glowEnabled ? 'on' : 'off';
     Object.entries(COLOR_VARIABLES).forEach(([key, variable]) => {
@@ -132,6 +144,10 @@ export default function SeasonalExperience({ children }) {
     }
     return () => {
       root.removeAttribute('data-seasonal-theme');
+      root.removeAttribute('data-season');
+      root.removeAttribute('data-garland');
+      root.removeAttribute('data-custom-hero');
+      ['--garland-light-color','--footer-custom-bg','--footer-custom-text','--footer-custom-highlight','--custom-hero-image','--custom-hero-fit'].forEach(v=>root.style.removeProperty(v));
       root.removeAttribute('data-seasonal-decoration');
       root.removeAttribute('data-seasonal-glow');
       Object.values(COLOR_VARIABLES).forEach(variable => root.style.removeProperty(variable));

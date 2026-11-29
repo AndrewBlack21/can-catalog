@@ -1,0 +1,1 @@
+-- Settings stored in existing customization JSON. No table/schema changes required.
