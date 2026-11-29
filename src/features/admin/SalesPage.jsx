@@ -6,11 +6,14 @@ import { isSupabaseConfigured, supabase } from '../../lib/supabase.js';
 
 const money = value => Number(value || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const localDateTime = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
-const newLine = () => ({key: crypto.randomUUID(),product_id:'',product_name:'',quantity:'1',unit_price:''});\nconst monthKey = value => { const date=new Date(value); return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`; };\nconst monthLabel = value => { const [year,month]=value.split('-'); return new Date(Number(year),Number(month)-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}); };
+const newLine = () => ({key: crypto.randomUUID(),product_id:'',product_name:'',quantity:'1',unit_price:''});
+const monthKey = value => { const date=new Date(value); return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`; };
+const monthLabel = value => { const [year,month]=value.split('-'); return new Date(Number(year),Number(month)-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}); };
 
 export default function SalesPage(){
   const [session,setSession]=useState(undefined),[authorized,setAuthorized]=useState(false),[checking,setChecking]=useState(true);
-  const [products,setProducts]=useState([]),[sales,setSales]=useState([]),[lines,setLines]=useState([newLine()]);\n  const [reportMonth,setReportMonth]=useState(monthKey(new Date()));
+  const [products,setProducts]=useState([]),[sales,setSales]=useState([]),[lines,setLines]=useState([newLine()]);
+  const [reportMonth,setReportMonth]=useState(monthKey(new Date()));
   const [soldAt,setSoldAt]=useState(localDateTime()),[notes,setNotes]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[editingSaleId,setEditingSaleId]=useState(null);
   const navigate=useNavigate();
   async function loadData(){
@@ -37,8 +40,11 @@ export default function SalesPage(){
     return()=>{alive=false;};
   },[]);
   const total=useMemo(()=>lines.reduce((sum,line)=>sum+(Number(line.quantity)||0)*(Number(line.unit_price)||0),0),[lines]);
-  const revenue=sales.reduce((sum,sale)=>sum+Number(sale.total_amount||0),0);
-  const soldUnits=sales.reduce((sum,sale)=>sum+(sale.sale_items||[]).reduce((n,item)=>n+Number(item.quantity||0),0),0);
+  const monthSales=useMemo(()=>sales.filter(sale=>monthKey(sale.sold_at)===reportMonth),[sales,reportMonth]);
+  const revenue=monthSales.reduce((sum,sale)=>sum+Number(sale.total_amount||0),0);
+  const soldUnits=monthSales.reduce((sum,sale)=>sum+(sale.sale_items||[]).reduce((n,item)=>n+Number(item.quantity||0),0),0);
+  const productTotals=useMemo(()=>{const map=new Map();monthSales.forEach(sale=>(sale.sale_items||[]).forEach(item=>{const key=item.product_name||'Produto';const row=map.get(key)||{name:key,quantity:0,revenue:0};row.quantity+=Number(item.quantity||0);row.revenue+=Number(item.line_total||0);map.set(key,row);}));return [...map.values()].sort((a,b)=>b.quantity-a.quantity||b.revenue-a.revenue);},[monthSales]);
+  const distinctProducts=productTotals.length;
   function updateLine(key,patch){setLines(current=>current.map(line=>line.key===key?{...line,...patch}:line));}
   function chooseProduct(key,id){
     const product=products.find(item=>item.id===id);
