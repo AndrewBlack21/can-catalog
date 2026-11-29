@@ -179,13 +179,10 @@
   .seasonal-snow-toggle { left: 10px; bottom: max(10px, env(safe-area-inset-bottom)); min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  /* Mantém a decoração visível sem movimento para respeitar a preferência do sistema. */
+  /* Mantém a neve animada, mas com uma queda mais suave em sistemas que reduzem movimento. */
   .seasonal-snowflake {
-    top: var(--snow-static-top, 12vh);
-    -webkit-animation: none;
-    animation: none;
-    -webkit-transform: none;
-    transform: none;
+    -webkit-animation-duration: 24s;
+    animation-duration: 24s;
   }
 }
 
