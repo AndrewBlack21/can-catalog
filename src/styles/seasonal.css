@@ -673,9 +673,30 @@ a.button-primary:focus-visible,
   background: white;
   cursor: pointer;
 }
-.seasonal-color-control code {
-  color: var(--muted);
-  font-size: 11px;
+.seasonal-hex-input {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.seasonal-hex-input input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.seasonal-hex-input input:focus {
+  outline: 2px solid color-mix(in srgb, var(--forest) 35%, transparent);
+  outline-offset: 1px;
+  border-color: var(--forest);
 }
 .seasonal-color-field small,
 .seasonal-setting-field small,

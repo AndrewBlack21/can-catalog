@@ -35,6 +35,7 @@ const DEFAULTS = {
 export default function SeasonalSettings() {
   const [theme, setTheme] = useState('forest-red');
   const [customization, setCustomization] = useState(DEFAULTS);
+  const [hexDrafts, setHexDrafts] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -56,7 +57,9 @@ export default function SeasonalSettings() {
         if (!active) return;
         if (data) {
           setTheme(data.theme || 'forest-red');
-          setCustomization({ ...DEFAULTS, ...(data.customization || {}), colors: { ...DEFAULTS.colors, ...(data.customization?.colors || {}) } });
+          const loadedColors = { ...DEFAULTS.colors, ...(data.customization?.colors || {}) };
+          setCustomization({ ...DEFAULTS, ...(data.customization || {}), colors: loadedColors });
+          setHexDrafts(Object.fromEntries(Object.entries(loadedColors).map(([key, value]) => [key, value.toUpperCase()])));
         }
       } catch {
         if (active) setError('Não foi possível carregar as configurações. Confira a migration no Supabase.');
@@ -70,11 +73,23 @@ export default function SeasonalSettings() {
   function choosePreset(preset) {
     setTheme(preset.id);
     setCustomization(current => ({ ...current, colors: { ...preset.colors } }));
+    setHexDrafts(Object.fromEntries(Object.entries(preset.colors).map(([key, value]) => [key, value.toUpperCase()])));
   }
 
   function updateColor(key, value) {
     setTheme('custom');
     setCustomization(current => ({ ...current, colors: { ...current.colors, [key]: value } }));
+    setHexDrafts(current => ({ ...current, [key]: value.toUpperCase() }));
+  }
+
+  function updateHexColor(key, rawValue) {
+    if (!/^#?[0-9a-fA-F]{0,6}$/.test(rawValue)) return;
+    const value = `#${rawValue.replace(/^#/, '').toUpperCase()}`;
+    setHexDrafts(current => ({ ...current, [key]: value }));
+    if (/^#[0-9A-F]{6}$/.test(value)) {
+      setTheme('custom');
+      setCustomization(current => ({ ...current, colors: { ...current.colors, [key]: value } }));
+    }
   }
 
   function updateSetting(key, value) {
@@ -144,8 +159,21 @@ export default function SeasonalSettings() {
                 <label className="seasonal-color-field" key={key}>
                   <span className="seasonal-color-label">{label}</span>
                   <span className="seasonal-color-control">
-                    <input type="color" value={customization.colors[key]} onChange={event => updateColor(key, event.target.value)} aria-label={label} />
-                    <code>{customization.colors[key].toUpperCase()}</code>
+                    <input type="color" value={customization.colors[key]} onChange={event => updateColor(key, event.target.value)} aria-label={`Seletor de cor: ${label}`} />
+                    <span className="seasonal-hex-input">
+                      <input
+                        type="text"
+                        value={hexDrafts[key] ?? customization.colors[key].toUpperCase()}
+                        onChange={event => updateHexColor(key, event.target.value)}
+                        onBlur={() => setHexDrafts(current => ({ ...current, [key]: customization.colors[key].toUpperCase() }))}
+                        aria-label={`Código hexadecimal de ${label}`}
+                        placeholder="#FFFFFF"
+                        maxLength={7}
+                        spellCheck="false"
+                        autoCapitalize="characters"
+                        inputMode="text"
+                      />
+                    </span>
                   </span>
                   <small>{description}</small>
                 </label>
