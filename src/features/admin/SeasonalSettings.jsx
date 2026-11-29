@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Check, Palette, Snowflake, Sparkles, Image as ImageIcon, RotateCcw } from 'lucide-react';
 import { supabase } from '../../lib/supabase.js';
 import { fetchSeasonalTheme, setSeasonalThemeCache } from '../../lib/seasonalThemeCache.js';
+
+const HeroCropEditor = lazy(() => import('./HeroCropEditor.jsx'));
 
 const PRESETS = [
   { id: 'forest-red', name: 'Natal clássico', description: 'Verde profundo, vermelho e creme.', colors: { pageBackground:'#fffcf6', surface:'#f5ebdd', text:'#29251f', mutedText:'#756c62', primary:'#23462f', secondary:'#b74a42', buttonBackground:'#23462f', buttonHoverBackground:'#172f20', buttonText:'#ffffff', highlightBackground:'#f0d8d4', highlightText:'#23462f', border:'#e7d8c9' } },
@@ -43,6 +45,8 @@ export default function SeasonalSettings() {
   const [heroFile, setHeroFile] = useState(null);
   const [heroPreviewUrl, setHeroPreviewUrl] = useState('');
   const [backgroundFile, setBackgroundFile] = useState(null);
+  const [cropEditorOpen, setCropEditorOpen] = useState(false);
+  const [cropEditorError, setCropEditorError] = useState('');
 
   useEffect(() => {
     if (!heroFile) { setHeroPreviewUrl(''); return undefined; }
@@ -306,7 +310,7 @@ export default function SeasonalSettings() {
 {heroFile && <p className="seasonal-admin-help">Arquivo selecionado: {heroFile.name}. O upload será feito ao salvar e publicar.</p>}
 <label className="seasonal-setting-field"><span>Ou informe uma URL HTTPS</span><input type="url" value={customization.hero?.imageUrl || ''} onChange={event => { setHeroFile(null); updateSetting('hero',{...(customization.hero||{}),imageUrl:event.target.value}); }} placeholder="https://..." /></label>
 <label className="seasonal-setting-field"><span>Texto alternativo</span><input value={customization.hero?.alt || ''} onChange={event => updateSetting('hero',{...(customization.hero||{}),alt:event.target.value})} /></label>
-<label className="seasonal-setting-field"><span>Enquadramento</span><select value={customization.hero?.fit || 'cover'} onChange={event => updateSetting('hero',{...(customization.hero||{}),fit:event.target.value})}><option value="cover">Preencher</option><option value="contain">Conter</option></select></label><label className="seasonal-setting-field"><span>Posição horizontal: {customization.hero?.positionX ?? 50}%</span><input type="range" min="0" max="100" value={customization.hero?.positionX ?? 50} onChange={event=>updateSetting('hero',{...(customization.hero||{}),positionX:Number(event.target.value)})}/><small>0% esquerda · 50% centro · 100% direita</small></label>
+<div className="seasonal-crop-actions"><button type="button" className="button button-light" onClick={() => { setCropEditorError(''); setCropEditorOpen(true); }} disabled={!heroFile && !/^https:\/\//i.test(customization.hero?.imageUrl || '')}>Abrir editor de imagem</button><small>Recorte 16:9 com arrastar, zoom e prévia antes de publicar.</small></div><label className="seasonal-setting-field"><span>Enquadramento de exibição</span><select value={customization.hero?.fit || 'cover'} onChange={event => updateSetting('hero',{...(customization.hero||{}),fit:event.target.value})}><option value="cover">Preencher container</option><option value="contain">Mostrar imagem inteira</option></select></label><label className="seasonal-setting-field"><span>Posição horizontal: {customization.hero?.positionX ?? 50}%</span><input type="range" min="0" max="100" value={customization.hero?.positionX ?? 50} onChange={event=>updateSetting('hero',{...(customization.hero||{}),positionX:Number(event.target.value)})}/><small>0% esquerda · 50% centro · 100% direita</small></label>
 <label className="seasonal-setting-field"><span>Posição vertical: {customization.hero?.positionY ?? 50}%</span><input type="range" min="0" max="100" value={customization.hero?.positionY ?? 50} onChange={event=>updateSetting('hero',{...(customization.hero||{}),positionY:Number(event.target.value)})}/><small>0% topo · 50% centro · 100% baixo</small></label>
 {(heroFile || (customization.hero?.imageUrl && /^https:\/\//i.test(customization.hero.imageUrl))) && (
   <div className="seasonal-hero-live-preview">
@@ -326,7 +330,7 @@ export default function SeasonalSettings() {
   </div>
 )}
 <h4>Rodapé</h4>{['background','text','highlight'].map((key,i)=><label className="seasonal-color-field" key={key}><span className="seasonal-color-label">{['Fundo','Texto','Destaque'][i]}</span><input type="color" value={customization.footer?.[key] || ['#14301F','#FFF4E0','#E3B65C'][i]} onChange={event=>updateSetting('footer',{...(customization.footer||{}),[key]:event.target.value})}/></label>)}
-</div><div className="seasonal-admin-actions">
+</div>{cropEditorOpen && (heroPreviewUrl || customization.hero?.imageUrl) && <Suspense fallback={<p className="seasonal-admin-help">Carregando editor de imagem...</p>}><HeroCropEditor image={heroPreviewUrl || customization.hero.imageUrl} onCancel={() => setCropEditorOpen(false)} onApply={file => { setHeroFile(file); setCropEditorOpen(false); setNotice('Recorte aplicado à prévia. Publique para enviar a versão final ao Cloudinary.'); }} onError={setCropEditorError}/></Suspense>}{cropEditorError && <p className="form-error" role="alert">{cropEditorError}</p>}<div className="seasonal-admin-actions">
             <button type="button" className="button button-light" onClick={() => { setTheme('forest-red'); setCustomization(DEFAULTS); }}><RotateCcw size={15} /> Restaurar padrão</button>
             <button type="button" className="button button-dark" onClick={saveTheme} disabled={saving}>{saving ? 'Publicando...' : 'Salvar e publicar para todos'}</button>
           </div>
