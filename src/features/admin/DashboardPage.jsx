@@ -371,6 +371,16 @@ export default function DashboardPage() {
       setBusy(false);
     }
   }
+
+  async function deleteCategory(category) {
+    if (category.count > 0) { setError('Só é possível remover categorias vazias. Reclassifique os produtos antes de excluir.'); return; }
+    if (!window.confirm(`Excluir a categoria "${category.name}"? Esta ação não pode ser desfeita.`)) return;
+    setBusy(true); setError(''); setNotice('');
+    const { error: deleteError } = await supabase.from('categories').delete().eq('id', category.id);
+    if (deleteError) setError('Não foi possível remover a categoria: ' + deleteError.message);
+    else { await loadData(); setNotice('Categoria removida.'); }
+    setBusy(false);
+  }
   async function addCategory(event) {
     event.preventDefault(); const name = categoryName.trim(); const slug = slugify(name);
     if (!name || !slug) return;
@@ -472,7 +482,7 @@ export default function DashboardPage() {
         <div className="admin-form-actions"><button className="button button-dark" disabled={busy}><Save size={16}/>{busy ? 'Salvando...' : editingId ? 'Salvar alterações' : 'Cadastrar produto'}</button><button type="button" className="button button-outline" onClick={resetForm} disabled={busy}>Limpar formulário</button></div>
       </form>
     </section>
-    <section className="admin-categories"><div><h2>Categorias</h2><p>Crie categorias para organizar a vitrine.</p></div><form onSubmit={addCategory}><input value={categoryName} onChange={e => setCategoryName(e.target.value)} required maxLength={80} placeholder="Nova categoria"/><button className="button button-dark" disabled={busy}><PackagePlus size={16}/> Adicionar</button></form><div className="admin-category-list">{categoryCounts.map(c => <span key={c.id}><strong>{c.name}</strong><small>{c.count} produto(s)</small>{!c.active && ' (inativa)'}</span>)}<span className={uncategorizedCount ? 'category-count-warning' : ''}><strong>Sem categoria</strong><small>{uncategorizedCount} produto(s)</small></span></div>
+    <section className="admin-categories"><div><h2>Categorias</h2><p>Crie categorias para organizar a vitrine.</p></div><form onSubmit={addCategory}><input value={categoryName} onChange={e => setCategoryName(e.target.value)} required maxLength={80} placeholder="Nova categoria"/><button className="button button-dark" disabled={busy}><PackagePlus size={16}/> Adicionar</button></form><div className="admin-category-list">{categoryCounts.map(c => <span key={c.id} className="admin-category-item"><strong>{c.name}</strong><small>{c.count} produto(s)</small>{!c.active && ' (inativa)'}<button type="button" className="admin-category-delete" onClick={() => deleteCategory(c)} disabled={busy || c.count > 0} title={c.count > 0 ? 'Reclassifique os produtos para remover' : 'Remover categoria'} aria-label={'Remover categoria '+c.name}>Remover</button></span>)}<span className={uncategorizedCount ? 'category-count-warning' : ''}><strong>Sem categoria</strong><small>{uncategorizedCount} produto(s)</small></span></div>
       {emptyCategories.length > 0 && <p className="category-admin-note">{emptyCategories.length} categoria(s) ainda sem produtos: {emptyCategories.map(item=>item.name).join(', ')}.</p>}</section>
     <section className="admin-products"><div className="admin-section-heading"><div><h2>Gerenciamento de publicações</h2><p>Encontre, edite, destaque e controle a visibilidade dos produtos em um só lugar.</p></div><button className="button button-outline" onClick={loadData} disabled={busy}><RefreshCw size={15}/> Atualizar</button></div>
       <div className="publication-overview">

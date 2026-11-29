@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Snowflake } from 'lucide-react';
+import { Snowflake, Sparkles } from 'lucide-react';
 import { supabase } from '../lib/supabase.js';
 import { fetchSeasonalTheme, setSeasonalThemeCache } from '../lib/seasonalThemeCache.js';
 import '../styles/seasonal.css';
@@ -31,6 +31,8 @@ const FLAKES = Array.from({ length: 26 }, (_, index) => ({
   opacity: 0.38 + ((index * 17) % 55) / 100,
 }));
 
+
+const PARTICLES = Array.from({ length: 30 }, (_, index) => ({ left: (index * 31 + 11) % 100, delay: -((index * 1.41) % 12), duration: 8 + ((index * 5) % 9), size: 7 + ((index * 7) % 13), drift: ((index * 17) % 90) - 45, opacity: 0.35 + ((index * 13) % 60) / 100 }));
 function normalizeTheme(data) {
   return {
     theme: data?.theme && THEMES.has(data.theme) ? data.theme : DEFAULT_THEME,
@@ -168,7 +170,10 @@ export default function SeasonalExperience({ children }) {
   }
 
   const isAdminRoute = location.pathname.startsWith('/adm');
-  const showSnow = customization.snowEnabled !== false && snowEnabled && customization.decoration === 'snow';
+  const showDecoration = customization.snowEnabled !== false && snowEnabled && customization.decoration !== 'none';
+  const showSnow = showDecoration && customization.decoration === 'snow';
+  const showParticles = showDecoration && ['sparkles', 'confetti'].includes(customization.decoration);
+  const particleSet = isMobileDevice ? PARTICLES.slice(0, 16) : PARTICLES;
   // Menos elementos no celular para preservar fluidez e bateria.
   const visibleFlakes = isMobileDevice ? FLAKES.slice(0, 14) : FLAKES;
 
@@ -189,13 +194,20 @@ export default function SeasonalExperience({ children }) {
               ))}
             </div>
           )}
-          {customization.snowEnabled !== false && customization.decoration === 'snow' && (
-            <button type="button" className="seasonal-snow-toggle" onClick={toggleSnow}
-              aria-pressed={snowEnabled}
-              aria-label={snowEnabled ? 'Desativar animação de neve' : 'Ativar animação de neve'}
-              title={snowEnabled ? 'Desativar neve' : 'Ativar neve'}>
-              <Snowflake size={17} aria-hidden="true" />
-              <span>{snowEnabled ? 'Neve ligada' : 'Neve desligada'}</span>
+          {showParticles && (
+            <div className={`seasonal-particles seasonal-${customization.decoration}`} aria-hidden="true">
+              {particleSet.map((particle, index) => <span key={index} style={{
+                '--particle-left': `${particle.left}%`, '--particle-delay': `${particle.delay}s`,
+                '--particle-duration': `${particle.duration}s`, '--particle-size': `${particle.size}px`,
+                '--particle-drift': `${particle.drift}px`, '--particle-opacity': particle.opacity,
+              }} />)}
+            </div>
+          )}
+          {customization.snowEnabled !== false && customization.decoration !== 'none' && (
+            <button type="button" className="seasonal-snow-toggle" onClick={toggleSnow} aria-pressed={snowEnabled}
+              aria-label={snowEnabled ? 'Desativar efeito decorativo' : 'Ativar efeito decorativo'} title={snowEnabled ? 'Desativar efeito' : 'Ativar efeito'}>
+              {customization.decoration === 'snow' ? <Snowflake size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
+              <span>{snowEnabled ? 'Efeito ligado' : 'Efeito desligado'}</span>
             </button>
           )}
         </>
