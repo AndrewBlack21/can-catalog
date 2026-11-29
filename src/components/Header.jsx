@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import companyLogo from "../assets/can-logo-outline.svg";
-import { supabase } from "../lib/supabase.js";\nimport ChristmasGarland from "./ChristmasGarland.jsx";
+import { supabase } from "../lib/supabase.js";
+import ChristmasGarland from "./ChristmasGarland.jsx";
 
 export default function Header({ admin = false }) {
   const [session, setSession] = useState(null);
@@ -50,7 +51,8 @@ export default function Header({ admin = false }) {
   }, [session]);
 
   return (
-    <header className="site-header">\n      <ChristmasGarland />
+    <header className="site-header">
+      <ChristmasGarland />
       <Link to="/" className="brand">
         <img className="brand-logo" src={companyLogo} alt="CAN Group" />
         <span>
