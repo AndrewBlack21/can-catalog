@@ -54,12 +54,17 @@ export default async function handler(req, res) {
 
     const { action, productId, publicId, resourceType } = req.body || {};
 
-    if (action === "sign-upload") {
-      if (!/^[0-9a-f-]{36}$/i.test(productId || "")) {
-        return res.status(400).json({ error: "Produto inválido para envio de mídia." });
+    if (action === "sign-upload" || action === "sign-hero-upload") {
+      let folder;
+      if (action === "sign-hero-upload") {
+        folder = "can-group/site/hero";
+      } else {
+        if (!/^[0-9a-f-]{36}$/i.test(productId || "")) {
+          return res.status(400).json({ error: "Produto inválido para envio de mídia." });
+        }
+        folder = `can-group/products/${productId}`;
       }
       const timestamp = Math.floor(Date.now() / 1000);
-      const folder = `can-group/products/${productId}`;
       const signature = signParams({ folder, timestamp });
       return res.status(200).json({ cloudName: CLOUD_NAME, apiKey: API_KEY, timestamp, folder, signature });
     }
