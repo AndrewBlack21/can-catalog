@@ -29,7 +29,7 @@ const DEFAULTS = {
   decoration: 'snow',
   snowEnabled: true,
   glowEnabled: true,
-  heroImageUrl: '',
+  heroImageUrl: '', seasonEnabled:true, garlandEnabled:true, garlandColor:'#E3B65C', footer:{background:'#14301F',text:'#FFF4E0',highlight:'#E3B65C'}, typography:{headingFont:'Playfair Display'}, hero:{imageUrl:'',alt:'',fit:'cover',badge:''}, infinitePayFollowTheme:false,
 };
 
 export default function SeasonalSettings() {
@@ -224,7 +224,18 @@ export default function SeasonalSettings() {
             </label>
           </div>
 
-          <div className="seasonal-admin-actions">
+          <div className="seasonal-custom-section">
+<h3>5. Ambientação natalina e Hero</h3>
+<label className="seasonal-switch-row"><input type="checkbox" checked={customization.seasonEnabled !== false} onChange={event => updateSetting('seasonEnabled',event.target.checked)} /><span><strong>Ativar tema Natal</strong><small>Desliga ambientação quando desmarcado.</small></span></label>
+<label className="seasonal-switch-row"><input type="checkbox" checked={customization.garlandEnabled !== false} onChange={event => updateSetting('garlandEnabled',event.target.checked)} /><span><strong>Guirlanda luminosa</strong><small>Exibe decoração no cabeçalho e rodapé.</small></span></label>
+<label className="seasonal-color-field"><span className="seasonal-color-label">Cor da luz</span><input type="color" value={customization.garlandColor || '#E3B65C'} onChange={event => updateSetting('garlandColor',event.target.value)} /></label>
+<h4>Imagem Hero</h4>
+<label className="seasonal-setting-field"><span>URL HTTPS</span><input type="url" value={customization.hero?.imageUrl || ''} onChange={event => updateSetting('hero',{...(customization.hero||{}),imageUrl:event.target.value})} placeholder="https://..." /></label>
+<label className="seasonal-setting-field"><span>Texto alternativo</span><input value={customization.hero?.alt || ''} onChange={event => updateSetting('hero',{...(customization.hero||{}),alt:event.target.value})} /></label>
+<label className="seasonal-setting-field"><span>Enquadramento</span><select value={customization.hero?.fit || 'cover'} onChange={event => updateSetting('hero',{...(customization.hero||{}),fit:event.target.value})}><option value="cover">Preencher</option><option value="contain">Conter</option></select></label>
+{customization.hero?.imageUrl && /^https:\/\//i.test(customization.hero.imageUrl) && <img src={customization.hero.imageUrl} alt={customization.hero.alt || 'Prévia Hero'} loading="lazy" style={{width:'100%',maxHeight:220,objectFit:customization.hero.fit||'cover'}} />}
+<h4>Rodapé</h4>{['background','text','highlight'].map((key,i)=><label className="seasonal-color-field" key={key}><span className="seasonal-color-label">{['Fundo','Texto','Destaque'][i]}</span><input type="color" value={customization.footer?.[key] || ['#14301F','#FFF4E0','#E3B65C'][i]} onChange={event=>updateSetting('footer',{...(customization.footer||{}),[key]:event.target.value})}/></label>)}
+</div><div className="seasonal-admin-actions">
             <button type="button" className="button button-light" onClick={() => { setTheme('forest-red'); setCustomization(DEFAULTS); }}><RotateCcw size={15} /> Restaurar padrão</button>
             <button type="button" className="button button-dark" onClick={saveTheme} disabled={saving}>{saving ? 'Publicando...' : 'Salvar e publicar para todos'}</button>
           </div>
