@@ -125,7 +125,9 @@ export default function SeasonalExperience({ children }) {
     root.style.setProperty('--footer-custom-bg', customization.footer?.background || '#14301F');
     root.style.setProperty('--footer-custom-text', customization.footer?.text || '#FFF4E0');
     root.style.setProperty('--footer-custom-highlight', customization.footer?.highlight || '#E3B65C');
-    root.style.setProperty('--custom-hero-image', customization.hero?.imageUrl && /^https:\\//i.test(customization.hero.imageUrl) ? `url(\\"${customization.hero.imageUrl.replace(/[\\"\\\\]/g, '')}\\")` : 'none');
+    const heroUrl = customization.hero?.imageUrl || '';
+    root.dataset.customHero = heroUrl.startsWith('https://') ? 'on' : 'off';
+    root.style.setProperty('--custom-hero-image', heroUrl.startsWith('https://') ? 'url("' + heroUrl.replace(/"/g, '') + '")' : 'none');
     root.style.setProperty('--custom-hero-fit', customization.hero?.fit || 'cover');
     root.dataset.seasonalDecoration = customization.decoration || 'snow';
     root.dataset.seasonalGlow = customization.glowEnabled ? 'on' : 'off';
@@ -143,6 +145,7 @@ export default function SeasonalExperience({ children }) {
       root.removeAttribute('data-seasonal-theme');
       root.removeAttribute('data-season');
       root.removeAttribute('data-garland');
+      root.removeAttribute('data-custom-hero');
       ['--garland-light-color','--footer-custom-bg','--footer-custom-text','--footer-custom-highlight','--custom-hero-image','--custom-hero-fit'].forEach(v=>root.style.removeProperty(v));
       root.removeAttribute('data-seasonal-decoration');
       root.removeAttribute('data-seasonal-glow');
