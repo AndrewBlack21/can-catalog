@@ -136,6 +136,10 @@ export default function SeasonalExperience({ children }) {
       const value = customization.colors?.[key];
       if (value && /^#[0-9a-f]{6}$/i.test(value)) root.style.setProperty(variable, value);
     });
+    const overlayColor = /^#[0-9a-f]{6}$/i.test(customization.heroBackgroundOverlayColor || '') ? customization.heroBackgroundOverlayColor : '#fffcf6';
+    const overlayOpacity = Math.min(100, Math.max(0, Number(customization.heroBackgroundOverlayOpacity ?? 82)));
+    root.style.setProperty('--seasonal-hero-overlay-color', overlayColor);
+    root.style.setProperty('--seasonal-hero-overlay-opacity', `${overlayOpacity}%`);
     const imageUrl = customization.heroImageUrl?.trim();
     if (imageUrl && /^https:\/\//i.test(imageUrl)) {
       root.style.setProperty('--seasonal-hero-image', `url("${imageUrl.replace(/["\\\\]/g, '')}")`);
@@ -147,7 +151,7 @@ export default function SeasonalExperience({ children }) {
       root.removeAttribute('data-season');
       root.removeAttribute('data-garland');
       root.removeAttribute('data-custom-hero');
-      ['--garland-light-color','--footer-custom-bg','--footer-custom-text','--footer-custom-highlight','--custom-hero-image','--custom-hero-fit'].forEach(v=>root.style.removeProperty(v));
+      ['--garland-light-color','--footer-custom-bg','--footer-custom-text','--footer-custom-highlight','--custom-hero-image','--custom-hero-fit','--seasonal-hero-overlay-color','--seasonal-hero-overlay-opacity'].forEach(v=>root.style.removeProperty(v));
       root.removeAttribute('data-seasonal-decoration');
       root.removeAttribute('data-seasonal-glow');
       Object.values(COLOR_VARIABLES).forEach(variable => root.style.removeProperty(variable));

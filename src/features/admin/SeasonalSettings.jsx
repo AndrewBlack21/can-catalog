@@ -31,7 +31,7 @@ const DEFAULTS = {
   decoration: 'snow',
   snowEnabled: true,
   glowEnabled: true,
-  heroImageUrl: '', seasonEnabled:true, garlandEnabled:true, garlandColor:'#E3B65C', footer:{background:'#14301F',text:'#FFF4E0',highlight:'#E3B65C'}, typography:{headingFont:'Playfair Display'}, hero:{imageUrl:'',alt:'',fit:'cover',badge:''}, infinitePayFollowTheme:false,
+  heroImageUrl: '', heroBackgroundOverlayColor:'#fffcf6', heroBackgroundOverlayOpacity:82, seasonEnabled:true, garlandEnabled:true, garlandColor:'#E3B65C', footer:{background:'#14301F',text:'#FFF4E0',highlight:'#E3B65C'}, typography:{headingFont:'Playfair Display'}, hero:{imageUrl:'',alt:'',fit:'cover',badge:''}, infinitePayFollowTheme:false,
 };
 
 export default function SeasonalSettings() {
@@ -45,6 +45,7 @@ export default function SeasonalSettings() {
   const [heroFile, setHeroFile] = useState(null);
   const [heroPreviewUrl, setHeroPreviewUrl] = useState('');
   const [backgroundFile, setBackgroundFile] = useState(null);
+  const [backgroundPreviewUrl, setBackgroundPreviewUrl] = useState('');
   const [cropEditorOpen, setCropEditorOpen] = useState(false);
   const [cropEditorError, setCropEditorError] = useState('');
 
@@ -54,6 +55,13 @@ export default function SeasonalSettings() {
     setHeroPreviewUrl(previewUrl);
     return () => URL.revokeObjectURL(previewUrl);
   }, [heroFile]);
+
+  useEffect(() => {
+    if (!backgroundFile) { setBackgroundPreviewUrl(''); return undefined; }
+    const previewUrl = URL.createObjectURL(backgroundFile);
+    setBackgroundPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [backgroundFile]);
 
   useEffect(() => {
     let active = true;
@@ -298,6 +306,33 @@ export default function SeasonalSettings() {
               <input type="url" value={customization.heroImageUrl} onChange={event => { setBackgroundFile(null); updateSetting('heroImageUrl', event.target.value); }} placeholder="https://exemplo.com/imagem.jpg" />
               <small>A imagem é decorativa; textos e botões permanecem editáveis e acessíveis.</small>
             </label>
+            <div className="seasonal-background-controls">
+              <label className="seasonal-color-field">
+                <span className="seasonal-color-label">Cor da sobreposição</span>
+                <input type="color" value={customization.heroBackgroundOverlayColor || '#fffcf6'} onChange={event => updateSetting('heroBackgroundOverlayColor', event.target.value)} />
+              </label>
+              <label className="seasonal-setting-field">
+                <span>Intensidade da sobreposição: {customization.heroBackgroundOverlayOpacity ?? 82}%</span>
+                <input type="range" min="0" max="100" value={customization.heroBackgroundOverlayOpacity ?? 82} onChange={event => updateSetting('heroBackgroundOverlayOpacity', Number(event.target.value))} />
+                <small>0% mostra a imagem sem camada; 100% prioriza totalmente a cor e a leitura.</small>
+              </label>
+            </div>
+            {(backgroundFile || customization.heroImageUrl) && (
+              <div className="seasonal-background-live-preview">
+                <div className="seasonal-hero-live-preview-heading"><strong>Prévia do banner principal</strong><span>Atualização em tempo real</span></div>
+                <div className="seasonal-background-preview-frame" style={{
+                  backgroundImage: `linear-gradient(110deg, color-mix(in srgb, ${customization.heroBackgroundOverlayColor || '#fffcf6'} ${(customization.heroBackgroundOverlayOpacity ?? 82)}%, transparent), color-mix(in srgb, ${customization.heroBackgroundOverlayColor || '#fffcf6'} ${Math.round((customization.heroBackgroundOverlayOpacity ?? 82) * 0.68)}%, transparent)), url("${backgroundPreviewUrl || customization.heroImageUrl}")`,
+                  backgroundColor: customization.colors.pageBackground,
+                  color: customization.colors.text
+                }}>
+                  <span className="seasonal-background-preview-eyebrow">CAN GROUP · COLEÇÃO ESPECIAL</span>
+                  <strong>Seu próximo destaque começa aqui.</strong>
+                  <p>Texto, descrição e botões continuam independentes da imagem de fundo.</p>
+                  <span className="seasonal-background-preview-button" style={{background:customization.colors.buttonBackground,color:customization.colors.buttonText}}>Conheça os produtos</span>
+                </div>
+                <small>Esta prévia acompanha a imagem e a intensidade da sobreposição. O site só muda após salvar e publicar.</small>
+              </div>
+            )}
           </div>
 
           <div className="seasonal-custom-section">
