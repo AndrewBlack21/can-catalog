@@ -129,6 +129,7 @@ export default function SeasonalExperience({ children }) {
     root.dataset.customHero = heroUrl.startsWith('https://') ? 'on' : 'off';
     root.style.setProperty('--custom-hero-image', heroUrl.startsWith('https://') ? 'url("' + heroUrl.replace(/"/g, '') + '")' : 'none');
     root.style.setProperty('--custom-hero-fit', customization.hero?.fit || 'cover');
+    root.style.setProperty('--custom-hero-position', `${customization.hero?.positionX ?? 50}% ${customization.hero?.positionY ?? 50}%`);
     root.dataset.seasonalDecoration = customization.decoration || 'snow';
     root.dataset.seasonalGlow = customization.glowEnabled ? 'on' : 'off';
     Object.entries(COLOR_VARIABLES).forEach(([key, variable]) => {
