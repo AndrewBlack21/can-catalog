@@ -82,12 +82,13 @@ export default function SeasonalSettings() {
     setHexDrafts(current => ({ ...current, [key]: value.toUpperCase() }));
   }
 
-  function updateHexColor(key, value) {
-    if (!/^#[0-9a-fA-F]{0,6}$/.test(value)) return;
-    setHexDrafts(current => ({ ...current, [key]: value.toUpperCase() }));
-    if (/^#[0-9a-fA-F]{6}$/.test(value)) {
+  function updateHexColor(key, rawValue) {
+    if (!/^#?[0-9a-fA-F]{0,6}$/.test(rawValue)) return;
+    const value = `#${rawValue.replace(/^#/, '').toUpperCase()}`;
+    setHexDrafts(current => ({ ...current, [key]: value }));
+    if (/^#[0-9A-F]{6}$/.test(value)) {
       setTheme('custom');
-      setCustomization(current => ({ ...current, colors: { ...current.colors, [key]: value.toUpperCase() } }));
+      setCustomization(current => ({ ...current, colors: { ...current.colors, [key]: value } }));
     }
   }
 
@@ -160,15 +161,14 @@ export default function SeasonalSettings() {
                   <span className="seasonal-color-control">
                     <input type="color" value={customization.colors[key]} onChange={event => updateColor(key, event.target.value)} aria-label={`Seletor de cor: ${label}`} />
                     <span className="seasonal-hex-input">
-                      <span aria-hidden="true">#</span>
                       <input
                         type="text"
-                        value={(hexDrafts[key] ?? customization.colors[key].toUpperCase()).replace(/^#/, '')}
-                        onChange={event => updateHexColor(key, `#${event.target.value.replace(/^#/, '')}`)}
+                        value={hexDrafts[key] ?? customization.colors[key].toUpperCase()}
+                        onChange={event => updateHexColor(key, event.target.value)}
                         onBlur={() => setHexDrafts(current => ({ ...current, [key]: customization.colors[key].toUpperCase() }))}
                         aria-label={`Código hexadecimal de ${label}`}
-                        placeholder="FFFFFF"
-                        maxLength={6}
+                        placeholder="#FFFFFF"
+                        maxLength={7}
                         spellCheck="false"
                         autoCapitalize="characters"
                         inputMode="text"
