@@ -41,6 +41,7 @@ export default function SeasonalSettings() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [heroFile, setHeroFile] = useState(null);
+  const [backgroundFile, setBackgroundFile] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -107,7 +108,37 @@ export default function SeasonalSettings() {
       setSaving(false);
       return;
     }
+    const uploadSiteImage = async (file, action) => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Sua sessão expirou. Entre novamente.');
+      const signResponse = await fetch('/api/cloudinary-media', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ action })
+      });
+      const signed = await signResponse.json().catch(() => ({}));
+      if (!signResponse.ok) throw new Error(signed.error || 'Não foi possível preparar o upload.');
+      const body = new FormData();
+      body.append('file', file);
+      body.append('api_key', signed.apiKey);
+      body.append('timestamp', String(signed.timestamp));
+      body.append('folder', signed.folder);
+      body.append('signature', signed.signature);
+      const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body });
+      const uploaded = await uploadResponse.json().catch(() => ({}));
+      if (!uploadResponse.ok || !uploaded.secure_url) throw new Error(uploaded.error?.message || 'O Cloudinary não conseguiu enviar a imagem.');
+      return uploaded.secure_url;
+    };
     let nextCustomization = customization;
+    if (backgroundFile) {
+      const extension = backgroundFile.name.split('.').pop()?.toLowerCase();
+      const validImage = ['image/png','image/jpeg','image/webp','image/avif'].includes(backgroundFile.type) || ['png','jpg','jpeg','webp','avif'].includes(extension);
+      if (!validImage || backgroundFile.size > 5 * 1024 * 1024) {
+        setError('Envie uma imagem de fundo PNG, JPG, WebP ou AVIF de até 5 MB.'); setSaving(false); return;
+      }
+      try { nextCustomization = { ...nextCustomization, heroImageUrl: await uploadSiteImage(backgroundFile, 'sign-background-upload') }; }
+      catch (uploadError) { setError(`Não foi possível enviar a imagem de fundo: ${uploadError.message}`); setSaving(false); return; }
+    }
     if (heroFile) {
       const extension = heroFile.name.split('.').pop()?.toLowerCase();
       const validImage = ['image/png','image/jpeg','image/webp','image/avif'].includes(heroFile.type)
@@ -118,25 +149,8 @@ export default function SeasonalSettings() {
         return;
       }
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.access_token) throw new Error('Sua sessão expirou. Entre novamente.');
-        const signResponse = await fetch('/api/cloudinary-media', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-          body: JSON.stringify({ action: 'sign-hero-upload' })
-        });
-        const signed = await signResponse.json().catch(() => ({}));
-        if (!signResponse.ok) throw new Error(signed.error || 'Não foi possível preparar o upload.');
-        const body = new FormData();
-        body.append('file', heroFile);
-        body.append('api_key', signed.apiKey);
-        body.append('timestamp', String(signed.timestamp));
-        body.append('folder', signed.folder);
-        body.append('signature', signed.signature);
-        const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body });
-        const uploaded = await uploadResponse.json().catch(() => ({}));
-        if (!uploadResponse.ok || !uploaded.secure_url) throw new Error(uploaded.error?.message || 'O Cloudinary não conseguiu enviar a imagem.');
-        nextCustomization = { ...customization, hero: { ...(customization.hero || {}), imageUrl: uploaded.secure_url } };
+        const heroUrl = await uploadSiteImage(heroFile, 'sign-hero-upload');
+        nextCustomization = { ...nextCustomization, hero: { ...(nextCustomization.hero || {}), imageUrl: heroUrl } };
       } catch (uploadError) {
         setError(`Não foi possível enviar a imagem do Hero: ${uploadError.message}`);
         setSaving(false);
@@ -154,6 +168,7 @@ export default function SeasonalSettings() {
     } else {
       setCustomization(nextCustomization);
       setHeroFile(null);
+      setBackgroundFile(null);
       const publishedSettings = { theme, customization: nextCustomization };
       setSeasonalThemeCache(publishedSettings);
       setNotice('Tema publicado. A configuração foi salva no Supabase e será compartilhada com todos os visitantes.');
@@ -257,8 +272,13 @@ export default function SeasonalSettings() {
             <h3>4. Imagem de fundo opcional</h3>
             <p>Informe uma URL HTTPS de imagem. Ela será usada no fundo do banner principal, com uma camada de cor para manter a leitura. Deixe vazio para usar apenas as cores.</p>
             <label className="seasonal-setting-field">
-              <span><ImageIcon size={16} /> URL da imagem do banner</span>
-              <input type="url" value={customization.heroImageUrl} onChange={event => updateSetting('heroImageUrl', event.target.value)} placeholder="https://exemplo.com/imagem.jpg" />
+              <span><ImageIcon size={16} /> Enviar imagem de fundo para o Cloudinary (PNG, JPG, WebP ou AVIF — até 5 MB)</span>
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/avif" onChange={event => setBackgroundFile(event.target.files?.[0] || null)} />
+              {backgroundFile && <small>Arquivo selecionado: {backgroundFile.name}. O upload será feito ao publicar.</small>}
+            </label>
+            <label className="seasonal-setting-field">
+              <span>Ou URL HTTPS da imagem de fundo</span>
+              <input type="url" value={customization.heroImageUrl} onChange={event => { setBackgroundFile(null); updateSetting('heroImageUrl', event.target.value); }} placeholder="https://exemplo.com/imagem.jpg" />
               <small>A imagem é decorativa; textos e botões permanecem editáveis e acessíveis.</small>
             </label>
           </div>
