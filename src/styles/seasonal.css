@@ -36,8 +36,16 @@
   position: fixed;
   inset: 0;
   z-index: 80;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   pointer-events: none;
+  /* Cria uma camada própria de composição no Safari/iOS. */
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 .seasonal-snowflake {
   position: absolute;
@@ -49,8 +57,17 @@
   background: #fff;
   opacity: var(--snow-opacity);
   box-shadow: 0 0 5px #9eb7c8aa;
+  -webkit-animation: seasonal-fall var(--snow-duration) var(--snow-delay) linear infinite;
   animation: seasonal-fall var(--snow-duration) var(--snow-delay) linear infinite;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   will-change: transform;
+}
+@-webkit-keyframes seasonal-fall {
+  0% { -webkit-transform: translate3d(0, -3vh, 0); }
+  100% { -webkit-transform: translate3d(var(--snow-drift), 110vh, 0); }
 }
 @keyframes seasonal-fall {
   0% { transform: translate3d(0, -3vh, 0); }
@@ -162,7 +179,11 @@
   .seasonal-snow-toggle { left: 10px; bottom: max(10px, env(safe-area-inset-bottom)); min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .seasonal-snowflake { display: none; animation: none; }
+  /* Mantém a neve animada, mas com uma queda mais suave em sistemas que reduzem movimento. */
+  .seasonal-snowflake {
+    -webkit-animation-duration: 24s;
+    animation-duration: 24s;
+  }
 }
 
 

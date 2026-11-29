@@ -45,10 +45,29 @@ export default function SeasonalExperience({ children }) {
   const location = useLocation();
   const [theme, setTheme] = useState(DEFAULT_THEME);
   const [customization, setCustomization] = useState(DEFAULT_CUSTOMIZATION);
+  const [isMobileDevice, setIsMobileDevice] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia('(max-width: 700px), (pointer: coarse)').matches;
+  });
   const [snowEnabled, setSnowEnabled] = useState(() => {
     try { return window.localStorage.getItem('can-seasonal-snow') !== 'off'; }
     catch { return true; }
   });
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia('(max-width: 700px), (pointer: coarse)');
+    const updateDeviceType = event => setIsMobileDevice(event.matches);
+    setIsMobileDevice(mobileQuery.matches);
+
+    if (mobileQuery.addEventListener) {
+      mobileQuery.addEventListener('change', updateDeviceType);
+      return () => mobileQuery.removeEventListener('change', updateDeviceType);
+    }
+
+    // Compatibilidade com versões antigas do Safari/iOS.
+    mobileQuery.addListener(updateDeviceType);
+    return () => mobileQuery.removeListener(updateDeviceType);
+  }, []);
 
   const applyTheme = useCallback(data => {
     if (!data) return;
@@ -130,6 +149,8 @@ export default function SeasonalExperience({ children }) {
 
   const isAdminRoute = location.pathname.startsWith('/adm');
   const showSnow = customization.snowEnabled !== false && snowEnabled && customization.decoration === 'snow';
+  // Menos elementos no celular para preservar fluidez e bateria.
+  const visibleFlakes = isMobileDevice ? FLAKES.slice(0, 14) : FLAKES;
 
   return (
     <>
@@ -138,11 +159,12 @@ export default function SeasonalExperience({ children }) {
         <>
           {showSnow && (
             <div className="seasonal-snow" aria-hidden="true">
-              {FLAKES.map((flake, index) => (
+              {visibleFlakes.map((flake, index) => (
                 <span className="seasonal-snowflake" key={index} style={{
                   '--snow-left': `${flake.left}%`, '--snow-delay': `${flake.delay}s`,
                   '--snow-duration': `${flake.duration}s`, '--snow-size': `${flake.size}px`,
                   '--snow-drift': `${flake.drift}px`, '--snow-opacity': flake.opacity,
+                  '--snow-static-top': `${(index * 29 + 8) % 88}vh`,
                 }} />
               ))}
             </div>
