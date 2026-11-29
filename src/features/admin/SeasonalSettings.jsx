@@ -41,7 +41,15 @@ export default function SeasonalSettings() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [heroFile, setHeroFile] = useState(null);
+  const [heroPreviewUrl, setHeroPreviewUrl] = useState('');
   const [backgroundFile, setBackgroundFile] = useState(null);
+
+  useEffect(() => {
+    if (!heroFile) { setHeroPreviewUrl(''); return undefined; }
+    const previewUrl = URL.createObjectURL(heroFile);
+    setHeroPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [heroFile]);
 
   useEffect(() => {
     let active = true;
@@ -105,6 +113,11 @@ export default function SeasonalSettings() {
     const imageUrl = customization.heroImageUrl.trim();
     if (imageUrl && !/^https:\/\//i.test(imageUrl)) {
       setError('A imagem de fundo precisa usar um endereço HTTPS válido.');
+      setSaving(false);
+      return;
+    }
+    if (!heroFile && customization.hero?.imageUrl && !customization.hero.imageUrl.startsWith('https://')) {
+      setError('A URL da imagem do Hero precisa começar com HTTPS.');
       setSaving(false);
       return;
     }
@@ -294,7 +307,7 @@ export default function SeasonalSettings() {
 <label className="seasonal-setting-field"><span>Ou informe uma URL HTTPS</span><input type="url" value={customization.hero?.imageUrl || ''} onChange={event => { setHeroFile(null); updateSetting('hero',{...(customization.hero||{}),imageUrl:event.target.value}); }} placeholder="https://..." /></label>
 <label className="seasonal-setting-field"><span>Texto alternativo</span><input value={customization.hero?.alt || ''} onChange={event => updateSetting('hero',{...(customization.hero||{}),alt:event.target.value})} /></label>
 <label className="seasonal-setting-field"><span>Enquadramento</span><select value={customization.hero?.fit || 'cover'} onChange={event => updateSetting('hero',{...(customization.hero||{}),fit:event.target.value})}><option value="cover">Preencher</option><option value="contain">Conter</option></select></label>
-{(heroFile || (customization.hero?.imageUrl && /^https:\/\//i.test(customization.hero.imageUrl))) && <img src={heroFile ? URL.createObjectURL(heroFile) : customization.hero.imageUrl} alt={customization.hero.alt || 'Prévia Hero'} loading="lazy" style={{width:'100%',maxHeight:220,objectFit:customization.hero.fit||'cover'}} />}
+{(heroFile || (customization.hero?.imageUrl && /^https:\/\//i.test(customization.hero.imageUrl))) && <img src={heroFile ? heroPreviewUrl : customization.hero.imageUrl} alt={customization.hero.alt || 'Prévia Hero'} loading="lazy" style={{width:'100%',maxHeight:220,objectFit:customization.hero.fit||'cover'}} />}
 <h4>Rodapé</h4>{['background','text','highlight'].map((key,i)=><label className="seasonal-color-field" key={key}><span className="seasonal-color-label">{['Fundo','Texto','Destaque'][i]}</span><input type="color" value={customization.footer?.[key] || ['#14301F','#FFF4E0','#E3B65C'][i]} onChange={event=>updateSetting('footer',{...(customization.footer||{}),[key]:event.target.value})}/></label>)}
 </div><div className="seasonal-admin-actions">
             <button type="button" className="button button-light" onClick={() => { setTheme('forest-red'); setCustomization(DEFAULTS); }}><RotateCcw size={15} /> Restaurar padrão</button>
