@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase.js';
+import { cacheAdmin, clearCachedAdmin, getCachedAdmin } from './adminSessionCache.js';
 
 export default function useAdminSession() {
   const [status, setStatus] = useState('checking');
@@ -13,11 +14,22 @@ export default function useAdminSession() {
     async function verifyAdmin(nextSession) {
       const requestId = ++requestIdRef.current;
       const userId = nextSession?.user?.id || null;
+      const previousUserId = currentUserIdRef.current;
       currentUserIdRef.current = userId;
       setSession(nextSession);
 
       if (!userId || !isSupabaseConfigured || !supabase) {
+        clearCachedAdmin();
         setStatus('unauthenticated');
+        return;
+      }
+
+      if (previousUserId && previousUserId !== userId) clearCachedAdmin();
+
+      // A browser-tab restore can remount React. Reuse a recent admin check,
+      // but always rely on Supabase RLS for authorization of protected data.
+      if (getCachedAdmin(userId)) {
+        setStatus('authorized');
         return;
       }
 
@@ -30,9 +42,19 @@ export default function useAdminSession() {
           .maybeSingle();
 
         if (!active || requestId !== requestIdRef.current) return;
-        setStatus(!error && Boolean(data) ? 'authorized' : 'denied');
+
+        if (!error && data) {
+          cacheAdmin(userId);
+          setStatus('authorized');
+        } else {
+          clearCachedAdmin();
+          setStatus('denied');
+        }
       } catch {
-        if (active && requestId === requestIdRef.current) setStatus('denied');
+        if (active && requestId === requestIdRef.current) {
+          clearCachedAdmin();
+          setStatus('denied');
+        }
       }
     }
 
@@ -42,23 +64,21 @@ export default function useAdminSession() {
     }
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (
-        event === 'TOKEN_REFRESHED' &&
-        nextSession?.user?.id &&
-        nextSession.user.id === currentUserIdRef.current
-      ) {
+      const nextUserId = nextSession?.user?.id || null;
+
+      if (event === 'TOKEN_REFRESHED' && nextUserId === currentUserIdRef.current) {
         setSession(nextSession);
         return;
       }
 
+      if (event === 'SIGNED_OUT' || !nextUserId) clearCachedAdmin();
+
+      // INITIAL_SESSION is the single source of truth on startup. Avoid a
+      // parallel getSession() call, which caused duplicate permission checks.
       queueMicrotask(() => {
         if (active) void verifyAdmin(nextSession);
       });
     });
-
-    supabase.auth.getSession()
-      .then(({ data, error }) => verifyAdmin(error ? null : data.session))
-      .catch(() => verifyAdmin(null));
 
     return () => {
       active = false;
