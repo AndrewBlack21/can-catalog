@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowLeft, Calculator, CircleDollarSign, Pencil, Plus, Save, Trash2, X, Package, Info } from 'lucide-react';
 import Header from '../../components/Header.jsx';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase.js';
+import { supabase } from '../../lib/supabase.js';
 import { formatCurrency } from '../../utils/formatCurrency.js';
 
 const blankFilament = { name: '', material: 'PLA', color: '', spool_weight_g: '1000', spool_price: '', active: true };
@@ -11,9 +11,6 @@ const number = value => Math.max(0, Number(value) || 0);
 const getPrintDetails = product => Array.isArray(product?.product_print_details) ? product.product_print_details[0] || null : product?.product_print_details || null;
 
 export default function PrintCostPage() {
-  const [session, setSession] = useState(undefined);
-  const [authorized, setAuthorized] = useState(false);
-  const [checking, setChecking] = useState(true);
   const [filaments, setFilaments] = useState([]);
   const [products, setProducts] = useState([]);
   const [selectedId, setSelectedId] = useState('');
@@ -30,22 +27,7 @@ export default function PrintCostPage() {
     overhead: '10', paymentFee: '0', margin: '30'
   });
 
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    let alive = true;
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!alive) return;
-      setSession(data.session);
-      if (!data.session) { setChecking(false); return; }
-      const { data: admin } = await supabase.from('catalog_admins').select('user_id').eq('user_id', data.session.user.id).maybeSingle();
-      if (!alive) return;
-      setAuthorized(Boolean(admin));
-      if (admin) await Promise.all([loadFilaments(), loadProducts()]);
-      if (alive) setChecking(false);
-    }).catch(() => { if (alive) { setSession(null); setChecking(false); } });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => { if (alive) setSession(next); });
-    return () => { alive = false; listener.subscription.unsubscribe(); };
-  }, []);
+  useEffect(() => { void Promise.all([loadFilaments(), loadProducts()]); }, []);
 
   async function loadFilaments() {
     const { data, error: loadError } = await supabase.from('filament_types').select('*').order('name');
@@ -146,9 +128,6 @@ export default function PrintCostPage() {
     setBusy(false);
   }
 
-  if (!isSupabaseConfigured) return <Navigate to="/adm" replace />;
-  if (checking || session === undefined) return <div className="empty-state">Verificando sessão e permissões...</div>;
-  if (!session || !authorized) return <Navigate to="/adm" replace />;
 
   return <><Header admin/><main className="admin-main print-cost-main">
     <Link className="back-link" to="/adm/painel"><ArrowLeft size={15}/> Voltar ao painel</Link>

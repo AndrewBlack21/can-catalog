@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, CreditCard, Pencil, RefreshCw, Save, Trash2, Wallet, X } from 'lucide-react';
 import Header from '../../components/Header.jsx';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase.js';
+import { supabase } from '../../lib/supabase.js';
 
 const money = value => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const today = () => { const date = new Date(); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0,10); };
@@ -22,7 +22,6 @@ const labelFor = (list, value) => list.find(item => item.value === value)?.label
 const dateLabel = value => value ? new Date(value + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 
 export default function ExpensesPage() {
-  const [session, setSession] = useState(undefined), [authorized, setAuthorized] = useState(false), [checking, setChecking] = useState(true);
   const [expenses, setExpenses] = useState([]), [filamentTypes, setFilamentTypes] = useState([]), [form, setForm] = useState(blank), [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState(''), [categoryFilter, setCategoryFilter] = useState('all'), [paymentFilter, setPaymentFilter] = useState('all'), [statusFilter, setStatusFilter] = useState('all');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
@@ -39,21 +38,7 @@ export default function ExpensesPage() {
     if (loadError) setError('Não foi possível carregar os gastos: ' + loadError.message);
     else setExpenses(data || []);
   }
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    let alive = true;
-    supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
-      if (!alive) return;
-      const current = sessionError ? null : data.session; setSession(current);
-      if (!current) { setChecking(false); return; }
-      const { data: admin, error: adminError } = await supabase.from('catalog_admins').select('user_id').eq('user_id', current.user.id).maybeSingle();
-      if (!alive) return;
-      const ok = !adminError && Boolean(admin); setAuthorized(ok);
-      if (ok) await Promise.all([loadExpenses(), loadFilamentTypes()]);
-      if (alive) setChecking(false);
-    }).catch(() => { if (alive) { setSession(null); setChecking(false); } });
-    return () => { alive = false; };
-  }, []);
+  useEffect(() => { void Promise.all([loadExpenses(), loadFilamentTypes()]); }, []);
 
   const filteredExpenses = useMemo(() => {
     const term = search.trim().toLocaleLowerCase('pt-BR');
@@ -117,9 +102,6 @@ export default function ExpensesPage() {
     else { setExpenses(current => current.filter(row => row.id !== item.id)); setNotice('Gasto excluído.'); }
     setBusy(false);
   }
-  if (!isSupabaseConfigured) return <Navigate to="/adm" replace />;
-  if (checking || session === undefined) return <div className="empty-state">Verificando sessão e permissões...</div>;
-  if (!session || !authorized) return <Navigate to="/adm" replace />;
 
   return <>
     <Header admin />

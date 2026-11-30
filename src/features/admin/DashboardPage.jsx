@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Calculator, ChartNoAxesCombined, ImagePlus, LogOut, Megaphone, Package, PackagePlus, Palette, Pencil, RefreshCw, Save, Search, ShieldCheck, Star, Trash2, Wallet, X } from 'lucide-react';
 import Header from '../../components/Header.jsx';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase.js';
+import { supabase } from '../../lib/supabase.js';
 import { formatCurrency } from '../../utils/formatCurrency.js';
 import { productMediaUrl } from '../../utils/productMediaUrl.js';
 import '../../styles/infinitepay.css';
@@ -35,9 +35,6 @@ const getProductPrintDetails = (product) => {
 };
 
 export default function DashboardPage() {
-  const [session, setSession] = useState(undefined);
-  const [authorized, setAuthorized] = useState(false);
-  const [checkingAccess, setCheckingAccess] = useState(true);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [error, setError] = useState('');
@@ -68,44 +65,7 @@ export default function DashboardPage() {
     if (!c.error) setCategories(c.data || []);
   }
 
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    let alive = true;
-    supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
-      if (!alive) return;
-      const currentSession = sessionError ? null : data.session;
-      setSession(currentSession);
-      if (!currentSession) {
-        setAuthorized(false);
-        setCheckingAccess(false);
-        return;
-      }
-      const { data: admin, error: adminError } = await supabase
-        .from('catalog_admins')
-        .select('user_id')
-        .eq('user_id', currentSession.user.id)
-        .maybeSingle();
-      if (!alive) return;
-      const isAdmin = !adminError && Boolean(admin);
-      setAuthorized(isAdmin);
-      if (isAdmin) await loadData();
-      if (alive) setCheckingAccess(false);
-    }).catch(() => {
-      if (alive) {
-        setSession(null);
-        setAuthorized(false);
-        setCheckingAccess(false);
-      }
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
-      if (alive) setSession(next);
-    });
-    return () => { alive = false; listener.subscription.unsubscribe(); };
-  }, []);
-
-  if (!isSupabaseConfigured) return <Navigate to="/adm" replace />;
-  if (checkingAccess || session === undefined) return <div className="empty-state">Verificando sessão e permissões...</div>;
-  if (!session || !authorized) return <Navigate to="/adm" replace />;
+  useEffect(() => { void loadData(); }, []);
 
   async function logout() { await supabase.auth.signOut(); navigate('/adm'); }
   function resetForm() { setEditingId(null); setForm(blankProduct); setFiles([]); setExistingMedia([]); setError(''); setNotice(''); }
