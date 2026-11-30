@@ -24,6 +24,8 @@ jobs:
         run: npm ci
       - name: Build production bundle
         run: npm run build
+      - name: Run Cloudinary security tests
+        run: npm run test:security
       - name: Audit dependencies
         run: npm audit --audit-level=high
 
