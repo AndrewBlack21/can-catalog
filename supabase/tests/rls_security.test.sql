@@ -56,11 +56,11 @@ set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 
 select throws_ok(
-  $select * from public.sales$, '42501', NULL,
+  $q$select * from public.sales$q$, '42501', NULL,
   'anon has no table privilege to read sales'
 );
 select throws_ok(
-  $select * from public.sale_items$, '42501', NULL,
+  $q$select * from public.sale_items$q$, '42501', NULL,
   'anon has no table privilege to read sale items'
 );
 select throws_ok(
@@ -72,7 +72,7 @@ select throws_ok(
   'anon cannot read catalog_admins'
 );
 select throws_ok(
-  $select * from public.filament_types$, '42501', NULL,
+  $q$select * from public.filament_types$q$, '42501', NULL,
   'anon has no table privilege to read filament types'
 );
 
