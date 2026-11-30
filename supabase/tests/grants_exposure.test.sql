@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(50);
+SELECT plan(61);
 
 -- Anonymous visitors: only the public catalog read surface is granted.
 SELECT ok(has_table_privilege('anon', 'public.categories', 'SELECT'), 'anon can read categories');
@@ -15,6 +15,19 @@ SELECT ok(NOT has_table_privilege('anon', 'public.catalog_admins', 'SELECT'), 'a
 SELECT ok(NOT has_table_privilege('anon', 'public.filament_types', 'SELECT'), 'anon has no filament types privilege');
 SELECT ok(NOT has_table_privilege('anon', 'public.product_print_details', 'SELECT'), 'anon has no print details privilege');
 SELECT ok(NOT has_table_privilege('anon', 'public.audit_logs', 'SELECT'), 'anon has no audit log privilege');
+
+-- Anonymous storefront access is column-scoped, not table-wide.
+SELECT ok(NOT has_table_privilege('anon', 'public.products', 'SELECT'), 'anon has no table-wide products SELECT');
+SELECT ok(NOT has_table_privilege('anon', 'public.site_seasonal_settings', 'SELECT'), 'anon has no table-wide seasonal settings SELECT');
+SELECT ok(has_column_privilege('anon', 'public.products', 'id', 'SELECT'), 'anon can read public product identity');
+SELECT ok(has_column_privilege('anon', 'public.products', 'sales_count', 'SELECT'), 'anon can read public product sales count');
+SELECT ok(NOT has_column_privilege('anon', 'public.products', 'created_by', 'SELECT'), 'anon cannot read product creator');
+SELECT ok(NOT has_column_privilege('anon', 'public.products', 'updated_by', 'SELECT'), 'anon cannot read product updater');
+SELECT ok(has_column_privilege('anon', 'public.site_seasonal_settings', 'theme', 'SELECT'), 'anon can read public seasonal theme');
+SELECT ok(has_column_privilege('anon', 'public.site_seasonal_settings', 'customization', 'SELECT'), 'anon can read public seasonal customization');
+SELECT ok(NOT has_column_privilege('anon', 'public.site_seasonal_settings', 'updated_by', 'SELECT'), 'anon cannot read seasonal settings updater');
+SELECT ok(has_table_privilege('authenticated', 'public.products', 'SELECT'), 'authenticated retains full products SELECT for admin UI');
+SELECT ok(has_table_privilege('authenticated', 'public.site_seasonal_settings', 'SELECT'), 'authenticated retains full seasonal settings SELECT for admin UI');
 
 SELECT ok(NOT has_table_privilege('anon', 'public.products', 'INSERT'), 'anon cannot insert products');
 SELECT ok(NOT has_table_privilege('anon', 'public.products', 'UPDATE'), 'anon cannot update products');
