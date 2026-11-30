@@ -17,7 +17,7 @@ INSERT INTO public.catalog_admins (user_id)
 VALUES ('abababab-abab-4bab-8bab-ababababab01')
 ON CONFLICT (user_id) DO NOTHING;
 
-SELECT plan(11);
+SELECT plan(10);
 
 -- A caller-supplied sale total is ignored; an empty sale starts at zero.
 INSERT INTO public.sales (id, total_amount, created_by)
