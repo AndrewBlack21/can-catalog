@@ -4,9 +4,9 @@ SELECT plan(61);
 
 -- Anonymous visitors: only the public catalog read surface is granted.
 SELECT ok(has_table_privilege('anon', 'public.categories', 'SELECT'), 'anon can read categories');
-SELECT ok(has_table_privilege('anon', 'public.products', 'SELECT'), 'anon can read products');
+SELECT ok(has_column_privilege('anon', 'public.products', 'name', 'SELECT'), 'anon can read public product fields');
 SELECT ok(has_table_privilege('anon', 'public.product_images', 'SELECT'), 'anon can read product media metadata');
-SELECT ok(has_table_privilege('anon', 'public.site_seasonal_settings', 'SELECT'), 'anon can read seasonal settings');
+SELECT ok(has_column_privilege('anon', 'public.site_seasonal_settings', 'theme', 'SELECT'), 'anon can read public seasonal settings fields');
 
 SELECT ok(NOT has_table_privilege('anon', 'public.sales', 'SELECT'), 'anon has no sales table privilege');
 SELECT ok(NOT has_table_privilege('anon', 'public.sale_items', 'SELECT'), 'anon has no sale items table privilege');
