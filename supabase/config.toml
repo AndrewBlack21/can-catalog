@@ -1,3 +1,4 @@
+# Local development and CI configuration only; do not use against production.
 project_id = "can-catalog"
 
 [api]
