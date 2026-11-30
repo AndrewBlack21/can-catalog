@@ -49,11 +49,33 @@ insert into public.filament_types (
   'RLS fixture PLA', 'PLA', 'white', 1000, 80, true
 ) on conflict (id) do nothing;
 
-select plan(25);
+select plan(30);
 
 -- Anonymous visitors must not read any administrative/financial dataset.
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
+
+-- Public roles cannot read internal authorship metadata or use SELECT *.
+select throws_ok(
+  $q$select created_by from public.products$q$, '42501', NULL,
+  'anon cannot read product created_by'
+);
+select throws_ok(
+  $q$select updated_by from public.products$q$, '42501', NULL,
+  'anon cannot read product updated_by'
+);
+select throws_ok(
+  $q$select * from public.products$q$, '42501', NULL,
+  'anon cannot select all product columns'
+);
+select throws_ok(
+  $q$select updated_by from public.site_seasonal_settings$q$, '42501', NULL,
+  'anon cannot read seasonal settings updated_by'
+);
+select throws_ok(
+  $q$select * from public.site_seasonal_settings$q$, '42501', NULL,
+  'anon cannot select all seasonal settings columns'
+);
 
 select throws_ok(
   $q$select * from public.sales$q$, '42501', NULL,
