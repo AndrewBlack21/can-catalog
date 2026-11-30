@@ -54,9 +54,9 @@ DECLARE uid uuid := (SELECT auth.uid());
 BEGIN
   IF TG_OP = 'INSERT' THEN
     IF TG_TABLE_NAME <> 'catalog_admins' AND TG_TABLE_NAME <> 'site_seasonal_settings' THEN
-      IF NEW.created_by IS NULL THEN NEW.created_by := uid; END IF;
+      NEW.created_by := uid;
     END IF;
-    IF TG_TABLE_NAME = 'catalog_admins' AND NEW.created_by IS NULL THEN NEW.created_by := uid; END IF;
+    IF TG_TABLE_NAME = 'catalog_admins' THEN NEW.created_by := uid; END IF;
     IF TG_TABLE_NAME = 'site_seasonal_settings' THEN NEW.updated_by := uid; NEW.updated_at := now(); END IF;
     RETURN NEW;
   END IF;
