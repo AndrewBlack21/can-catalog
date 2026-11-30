@@ -170,6 +170,7 @@ export default async function handler(req, res) {
     if (action === "verify-upload") {
       await requireProduct(client, productId);
       const policy = validateUploadInput(fileSize, fileType, "product");
+      if (resourceType !== policy.resourceType) throw new HttpError(400, "O tipo real da mídia não corresponde ao arquivo informado.");
       const folder = `can-group/products/${productId}`;
       const verified = await verifyAsset({ publicId, resourceType, folder, expectedType: "product", maxBytes: policy.maxBytes });
       return res.status(200).json(verified);
