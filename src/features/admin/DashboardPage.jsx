@@ -112,10 +112,7 @@ export default function DashboardPage() {
     setBusy(true); setError(''); setNotice('');
     try {
       if (media.cloudinary_public_id) {
-        await cloudinaryRequest('delete', {
-          publicId: media.cloudinary_public_id,
-          resourceType: media.cloudinary_resource_type || media.media_type || 'image'
-        });
+        await cloudinaryRequest('delete', { mediaId: media.id });
       }
       const { error: deleteRowError } = await supabase
         .from('product_images')
@@ -204,12 +201,15 @@ export default function DashboardPage() {
       const extension = file.name.split('.').pop()?.toLowerCase();
       const mediaType = file.type.startsWith('video/') || ['mp4','webm'].includes(extension) ? 'video' : 'image';
       try {
-        const signed = await cloudinaryRequest('sign-upload', { productId });
+        const signed = await cloudinaryRequest('sign-upload', {
+          productId, fileSize: file.size, fileType: file.type || extension
+        });
         const uploadBody = new FormData();
         uploadBody.append('file', file);
         uploadBody.append('api_key', signed.apiKey);
         uploadBody.append('timestamp', String(signed.timestamp));
         uploadBody.append('folder', signed.folder);
+        uploadBody.append('upload_preset', signed.uploadPreset);
         uploadBody.append('signature', signed.signature);
 
         const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/auto/upload`, {
@@ -221,19 +221,27 @@ export default function DashboardPage() {
           throw new Error(uploaded.error?.message || `Falha ao enviar ${file.name} para o Cloudinary.`);
         }
 
+        const verified = await cloudinaryRequest('verify-upload', {
+          productId,
+          publicId: uploaded.public_id,
+          resourceType: uploaded.resource_type || mediaType,
+          fileSize: file.size,
+          fileType: file.type || extension
+        });
+
         const imageRow = await supabase.from('product_images').insert({
           product_id: productId,
           storage_path: null,
           cloudinary_public_id: uploaded.public_id,
-          cloudinary_url: uploaded.secure_url,
-          cloudinary_resource_type: uploaded.resource_type || mediaType,
+          cloudinary_url: verified.secureUrl,
+          cloudinary_resource_type: verified.resourceType,
           alt_text: payload.name,
           media_type: mediaType,
           sort_order: nextSortOrder
         });
         if (imageRow.error) {
-          await cloudinaryRequest('delete', {
-            publicId: uploaded.public_id,
+          await cloudinaryRequest('delete-orphan', {
+            productId, publicId: uploaded.public_id,
             resourceType: uploaded.resource_type || mediaType
           }).catch(() => {});
           throw new Error(`Arquivo enviado, mas não foi possível registrar no banco: ${imageRow.error.message}`);
@@ -314,10 +322,7 @@ export default function DashboardPage() {
     try {
       for (const media of product.product_images || []) {
         if (media.cloudinary_public_id) {
-          await cloudinaryRequest('delete', {
-            publicId: media.cloudinary_public_id,
-            resourceType: media.cloudinary_resource_type || media.media_type || 'image'
-          });
+          await cloudinaryRequest('delete', { mediaId: media.id });
         }
       }
       const { error: deleteError } = await supabase.from('products').delete().eq('id', product.id);
