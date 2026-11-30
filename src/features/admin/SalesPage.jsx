@@ -52,7 +52,14 @@ export default function SalesPage(){
       }
       setEditingSaleId(null);setLines([newLine()]);setNotes('');setSoldAt(localDateTime());await loadData();setNotice('Venda atualizada com sucesso.');setBusy(false);return;
     }
-    const {data:sale,error:saleError}=await supabase.from('sales').insert({sold_at:new Date(soldAt).toISOString(),total_amount:amount,notes:notes.trim()||null,created_by:session.user.id}).select('id').single();
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    const user = userData?.user;
+    if (userError || !user) {
+      setError('Sua sessão expirou. Entre novamente para registrar a venda.');
+      setBusy(false);
+      return;
+    }
+    const {data:sale,error:saleError}=await supabase.from('sales').insert({sold_at:new Date(soldAt).toISOString(),total_amount:amount,notes:notes.trim()||null,created_by:user.id}).select('id').single();
     if(saleError||!sale){setError('Não foi possível registrar a venda: '+(saleError?.message||'registro não retornado'));setBusy(false);return;}
     const payload=valid.map(line=>({sale_id:sale.id,product_id:line.product_id,product_name:products.find(p=>p.id===line.product_id)?.name||line.product_name,quantity:Number(line.quantity),unit_price:Number(line.unit_price),line_total:Number(line.quantity)*Number(line.unit_price)}));
     const {error:itemError}=await supabase.from('sale_items').insert(payload);
