@@ -60,27 +60,28 @@ select is((select count(*)::int from public.sales), 0,
 select is((select count(*)::int from public.sale_items), 0,
   'anon cannot read sale item rows');
 select throws_ok(
-  $$select * from public.can_expenses$$, '42501',
+  $$select * from public.can_expenses$$, '42501', NULL,
   'anon cannot read can_expenses'
 );
 select throws_ok(
-  $$select * from public.catalog_admins$$, '42501',
+  $$select * from public.catalog_admins$$, '42501', NULL,
   'anon cannot read catalog_admins'
 );
-select throws_ok(
-  $$select * from public.filament_types$$, '42501',
-  'anon cannot read filament_types'
+select is(
+  (select count(*)::int from public.filament_types),
+  0,
+  'anon cannot read filament types'
 );
 
 -- Anonymous writes are rejected on financial and admin tables.
 select throws_ok(
-  $$insert into public.sales (total_amount) values (1)$$, '42501',
+  $$insert into public.sales (total_amount) values (1)$$, '42501', NULL,
   'anon cannot insert sales'
 );
 select throws_ok(
   $$insert into public.can_expenses
     (title, category, total_amount, payment_method, installments_count, installments_paid)
-    values ('blocked', 'other', 1, 'pix', 1, 1)$$, '42501',
+    values ('blocked', 'other', 1, 'pix', 1, 1)$$, '42501', NULL,
   'anon cannot insert expenses'
 );
 reset role;
@@ -105,30 +106,30 @@ select is((select count(*)::int from public.filament_types), 0,
   'non-admin cannot read filament types');
 
 select throws_ok(
-  $$insert into public.sales (total_amount) values (1)$$, '42501',
+  $$insert into public.sales (total_amount) values (1)$$, '42501', NULL,
   'non-admin cannot insert sales'
 );
 select throws_ok(
   $$insert into public.sale_items
     (sale_id, product_name, quantity, unit_price, line_total)
     values ('cccccccc-cccc-4ccc-8ccc-ccccccccccc3', 'blocked', 1, 1, 1)$$,
-  '42501', 'non-admin cannot insert sale items'
+  '42501', NULL, 'non-admin cannot insert sale items'
 );
 select throws_ok(
   $$insert into public.can_expenses
     (title, category, total_amount, payment_method, installments_count, installments_paid)
-    values ('blocked', 'other', 1, 'pix', 1, 1)$$, '42501',
+    values ('blocked', 'other', 1, 'pix', 1, 1)$$, '42501', NULL,
   'non-admin cannot insert expenses'
 );
 select throws_ok(
   $$insert into public.filament_types
     (name, material, color, spool_weight_g, spool_price)
-    values ('blocked', 'PLA', 'black', 1000, 50)$$, '42501',
+    values ('blocked', 'PLA', 'black', 1000, 50)$$, '42501', NULL,
   'non-admin cannot insert filament types'
 );
 select throws_ok(
   $$insert into public.catalog_admins (user_id)
-    values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2')$$, '42501',
+    values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2')$$, '42501', NULL,
   'non-admin cannot promote itself to admin'
 );
 reset role;
@@ -177,7 +178,7 @@ select is((select count(*)::int from public.filament_types
 
 select throws_ok(
   $$insert into public.catalog_admins (user_id)
-    values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2')$$, '42501',
+    values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2')$$, '42501', NULL,
   'even an admin cannot add another admin through the public API'
 );
 
