@@ -55,10 +55,14 @@ select plan(25);
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 
-select is((select count(*)::int from public.sales), 0,
-  'anon cannot read sales rows');
-select is((select count(*)::int from public.sale_items), 0,
-  'anon cannot read sale item rows');
+select throws_ok(
+  $select * from public.sales$, '42501', NULL,
+  'anon has no table privilege to read sales'
+);
+select throws_ok(
+  $select * from public.sale_items$, '42501', NULL,
+  'anon has no table privilege to read sale items'
+);
 select throws_ok(
   $$select * from public.can_expenses$$, '42501', NULL,
   'anon cannot read can_expenses'
@@ -67,10 +71,9 @@ select throws_ok(
   $$select * from public.catalog_admins$$, '42501', NULL,
   'anon cannot read catalog_admins'
 );
-select is(
-  (select count(*)::int from public.filament_types),
-  0,
-  'anon cannot read filament types'
+select throws_ok(
+  $select * from public.filament_types$, '42501', NULL,
+  'anon has no table privilege to read filament types'
 );
 
 -- Anonymous writes are rejected on financial and admin tables.
