@@ -86,7 +86,7 @@ DECLARE
   new_row jsonb;
   row_key text;
 BEGIN
-  IF TG_OP = 'DELETE' THEN old_row := to_jsonb(OLD); row_key := OLD.id::text;
+  IF TG_OP = 'DELETE' THEN old_row := to_jsonb(OLD); row_key := CASE WHEN TG_TABLE_NAME = 'catalog_admins' THEN OLD.user_id::text ELSE OLD.id::text END;
   ELSIF TG_TABLE_NAME = 'catalog_admins' THEN
     IF TG_OP = 'UPDATE' THEN old_row := to_jsonb(OLD); new_row := to_jsonb(NEW); END IF;
     row_key := NEW.user_id::text;
