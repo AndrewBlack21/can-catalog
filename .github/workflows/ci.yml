@@ -58,3 +58,42 @@ jobs:
         run: supabase db reset --local
       - name: Run database security tests
         run: supabase test db
+
+  database-migration-compatibility:
+    name: Existing-data migration compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Defer audit and grants migrations
+        run: |
+          mkdir -p "$RUNNER_TEMP/deferred-migrations"
+          for migration in \
+            202611300002_audit_log_and_record_authorship.sql \
+            202611300003_harden_public_grants.sql \
+            202611300004_restrict_public_column_reads.sql; do
+            mv "supabase/migrations/$migration" "$RUNNER_TEMP/deferred-migrations/"
+          done
+      - name: Start isolated PostgreSQL 17 Supabase
+        run: supabase start -x studio,edge-runtime,logflare,vector
+      - name: Build pre-security schema
+        run: supabase db reset --local
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Seed anonymized pre-existing records
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
+          test -n "$DB_URL"
+          psql "$DB_URL" --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/pre_security_migration_data.sql
+      - name: Apply audit, authorship and grants migrations
+        run: |
+          cp "$RUNNER_TEMP/deferred-migrations/"*.sql supabase/migrations/
+          supabase migration up --local
+      - name: Verify data preservation and security behavior
+        run: supabase test db
