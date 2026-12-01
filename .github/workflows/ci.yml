@@ -90,7 +90,7 @@ jobs:
         run: |
           DB_URL="$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
           test -n "$DB_URL"
-          psql "$DB_URL" --set ON_ERROR_STOP=1 --file supabase/tests/fixtures/pre_security_migration_data.sql
+          psql "$DB_URL" --set ON_ERROR_STOP=1 --file supabase/fixtures/pre_security_migration_data.sql
       - name: Apply audit, authorship and grants migrations
         run: |
           cp "$RUNNER_TEMP/deferred-migrations/"*.sql supabase/migrations/
