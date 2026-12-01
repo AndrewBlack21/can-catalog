@@ -1,11 +1,13 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(61);
+SELECT plan(71);
 
 -- Anonymous visitors: only the public catalog read surface is granted.
 SELECT ok(has_table_privilege('anon', 'public.categories', 'SELECT'), 'anon can read categories');
 SELECT ok(has_column_privilege('anon', 'public.products', 'name', 'SELECT'), 'anon can read public product fields');
 SELECT ok(has_table_privilege('anon', 'public.product_images', 'SELECT'), 'anon can read product media metadata');
+SELECT ok(has_table_privilege('anon', 'public.campaigns', 'SELECT'), 'anon can read campaign rows subject to RLS');
+SELECT ok(has_table_privilege('anon', 'public.campaign_products', 'SELECT'), 'anon can read campaign-product rows subject to RLS');
 SELECT ok(has_column_privilege('anon', 'public.site_seasonal_settings', 'theme', 'SELECT'), 'anon can read public seasonal settings fields');
 
 SELECT ok(NOT has_table_privilege('anon', 'public.sales', 'SELECT'), 'anon has no sales table privilege');
@@ -35,6 +37,12 @@ SELECT ok(NOT has_table_privilege('anon', 'public.product_images', 'DELETE'), 'a
 SELECT ok(NOT has_table_privilege('anon', 'public.site_seasonal_settings', 'UPDATE'), 'anon cannot change seasonal settings');
 SELECT ok(NOT has_table_privilege('anon', 'public.sales', 'INSERT'), 'anon cannot insert sales');
 SELECT ok(NOT has_table_privilege('anon', 'public.can_expenses', 'INSERT'), 'anon cannot insert expenses');
+SELECT ok(NOT has_table_privilege('anon', 'public.campaigns', 'INSERT'), 'anon cannot insert campaigns');
+SELECT ok(NOT has_table_privilege('anon', 'public.campaigns', 'UPDATE'), 'anon cannot update campaigns');
+SELECT ok(NOT has_table_privilege('anon', 'public.campaigns', 'DELETE'), 'anon cannot delete campaigns');
+SELECT ok(NOT has_table_privilege('anon', 'public.campaign_products', 'INSERT'), 'anon cannot add campaign products');
+SELECT ok(NOT has_table_privilege('anon', 'public.campaign_products', 'UPDATE'), 'anon cannot update campaign products');
+SELECT ok(NOT has_table_privilege('anon', 'public.campaign_products', 'DELETE'), 'anon cannot delete campaign products');
 SELECT ok(NOT has_function_privilege('anon', 'public.is_catalog_admin()', 'EXECUTE'), 'anon cannot execute the admin authorization helper');
 
 -- Authenticated role: table privileges support the admin UI, while RLS still
@@ -61,6 +69,8 @@ SELECT ok(has_table_privilege('authenticated', 'public.product_print_details', '
 SELECT ok(has_table_privilege('authenticated', 'public.product_print_details', 'INSERT'), 'authenticated has print details insert privilege');
 SELECT ok(has_table_privilege('authenticated', 'public.products', 'INSERT'), 'authenticated has product insert privilege');
 SELECT ok(has_table_privilege('authenticated', 'public.product_images', 'INSERT'), 'authenticated has product media insert privilege');
+SELECT ok(has_table_privilege('authenticated', 'public.campaigns', 'INSERT'), 'authenticated has campaign insert privilege');
+SELECT ok(has_table_privilege('authenticated', 'public.campaign_products', 'INSERT'), 'authenticated has campaign-product insert privilege');
 SELECT ok(has_table_privilege('authenticated', 'public.site_seasonal_settings', 'SELECT'), 'authenticated can read seasonal settings');
 SELECT ok(has_table_privilege('authenticated', 'public.site_seasonal_settings', 'UPDATE'), 'authenticated has seasonal update privilege');
 SELECT ok(NOT has_table_privilege('authenticated', 'public.site_seasonal_settings', 'INSERT'), 'authenticated cannot create extra seasonal settings rows');

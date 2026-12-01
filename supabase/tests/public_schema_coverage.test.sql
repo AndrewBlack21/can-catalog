@@ -25,7 +25,7 @@ SELECT ok(
     WHERE n.nspname = 'public'
       AND c.relkind IN ('r', 'p')
       AND has_table_privilege('anon', c.oid, 'SELECT')
-      AND c.relname NOT IN ('categories', 'product_images')
+      AND c.relname NOT IN ('categories', 'product_images', 'campaigns', 'campaign_products')
   ),
   'anon has no unexpected table-wide SELECT grants in public'
 );
@@ -59,6 +59,8 @@ SELECT ok(
       AND c.relname NOT IN (
         'categories',
         'product_images',
+        'campaigns',
+        'campaign_products',
         'products',
         'site_seasonal_settings'
       )
