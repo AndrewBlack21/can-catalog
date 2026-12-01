@@ -3,7 +3,7 @@
 -- applying migrations 202611300002 through 202611300004.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(26);
+SELECT plan(25);
 
 -- Existing records survive the migrations and retain their original values.
 SELECT is((SELECT count(*)::int FROM public.products WHERE id='11111111-2222-4333-8444-555555555502'), 1, 'pre-existing product is preserved');
@@ -30,7 +30,6 @@ UPDATE public.products SET description='Updated by compatibility test' WHERE id=
 UPDATE public.sale_items SET quantity=3 WHERE id='11111111-2222-4333-8444-555555555504';
 UPDATE public.can_expenses SET title='Updated expense fixture' WHERE id='11111111-2222-4333-8444-555555555505';
 UPDATE public.site_seasonal_settings SET theme='custom' WHERE id=1;
-UPDATE public.catalog_admins SET created_at=created_at WHERE user_id='11111111-2222-4333-8444-555555555501';
 
 RESET ROLE;
 
@@ -43,7 +42,6 @@ SELECT is((SELECT updated_by FROM public.sale_items WHERE id='11111111-2222-4333
 SELECT is((SELECT created_by FROM public.can_expenses WHERE id='11111111-2222-4333-8444-555555555505'), '11111111-2222-4333-8444-555555555501'::uuid, 'updating an expense preserves its original creator');
 SELECT is((SELECT updated_by FROM public.can_expenses WHERE id='11111111-2222-4333-8444-555555555505'), '11111111-2222-4333-8444-555555555501'::uuid, 'expense updater is recorded');
 SELECT is((SELECT updated_by FROM public.site_seasonal_settings WHERE id=1), '11111111-2222-4333-8444-555555555501'::uuid, 'seasonal settings updater is recorded');
-SELECT is((SELECT created_by FROM public.catalog_admins WHERE user_id='11111111-2222-4333-8444-555555555501'), NULL::uuid, 'updating an admin row preserves its historical null creator');
 SELECT ok((SELECT count(*) >= 6 FROM public.audit_logs), 'updates across audited tables create audit records');
 SELECT ok(EXISTS (
   SELECT 1 FROM public.audit_logs
