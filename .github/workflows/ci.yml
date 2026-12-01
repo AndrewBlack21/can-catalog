@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-and-audit:
-    name: Build and dependency audit
+    name: Build, unit tests and dependency audit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -20,14 +20,68 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Resolve test dependencies and refresh lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install dependencies
         run: npm ci
       - name: Build production bundle
         run: npm run build
+      - name: Run Vitest unit tests
+        run: npm run test:unit
       - name: Run Cloudinary security tests
         run: npm run test:security
       - name: Audit dependencies
         run: npm audit --audit-level=high
+
+  browser-e2e:
+    name: Playwright browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Resolve test dependencies and refresh lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start isolated local Supabase
+        run: supabase start -x studio,edge-runtime,logflare,vector
+      - name: Apply migrations to local database
+        run: supabase db reset --local
+      - name: Configure Vite to use local Supabase
+        shell: bash
+        run: |
+          STATUS_OUTPUT="$(supabase status -o env)"
+          API_URL="$(printf '%s\n' "$STATUS_OUTPUT" | sed -n 's/^API_URL="\(.*\)"$/\1/p')"
+          ANON_KEY="$(printf '%s\n' "$STATUS_OUTPUT" | sed -n 's/^ANON_KEY="\(.*\)"$/\1/p')"
+          test -n "$API_URL"
+          test -n "$ANON_KEY"
+          {
+            printf 'VITE_SUPABASE_URL=%s\n' "$API_URL"
+            printf 'VITE_SUPABASE_ANON_KEY=%s\n' "$ANON_KEY"
+          } >> "$GITHUB_ENV"
+      - name: Run Playwright E2E tests
+        run: npm run test:e2e
+      - name: Upload Playwright report and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: can-catalog-playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   secret-scan:
     name: Scan repository for secrets
