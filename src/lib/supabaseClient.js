@@ -1,12 +1,9 @@
-
 import { isSupabaseConfigured } from "./supabaseConfig.js";
 
 let clientPromise = null;
 
 export async function getSupabase() {
-  if (!isSupabaseConfigured) {
-    return null;
-  }
+  if (!isSupabaseConfigured) return null;
 
   if (!clientPromise) {
     clientPromise = import("@supabase/supabase-js")

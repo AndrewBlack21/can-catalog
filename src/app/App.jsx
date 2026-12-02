@@ -1,13 +1,11 @@
-
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-
 import CatalogPage from '../features/catalog/CatalogPage.jsx';
+const RequireAdmin = lazy(() => import('../features/admin/RequireAdmin.jsx'));
 import SeasonalExperience from '../components/SeasonalExperience.jsx';
 
 const ProductPage = lazy(() => import('../features/catalog/ProductPage.jsx'));
 const LoginPage = lazy(() => import('../features/admin/LoginPage.jsx'));
-const RequireAdmin = lazy(() => import('../features/admin/RequireAdmin.jsx'));
 const DashboardPage = lazy(() => import('../features/admin/DashboardPage.jsx'));
 const PrintCostPage = lazy(() => import('../features/admin/PrintCostPage.jsx'));
 const SalesPage = lazy(() => import('../features/admin/SalesPage.jsx'));
@@ -19,10 +17,8 @@ function BackToTop() {
 
   useEffect(() => {
     const updateVisibility = () => setVisible(window.scrollY > 320);
-
     updateVisibility();
     window.addEventListener('scroll', updateVisibility, { passive: true });
-
     return () => window.removeEventListener('scroll', updateVisibility);
   }, []);
 
@@ -37,48 +33,33 @@ function BackToTop() {
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
     >
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path
-          d="M12 19V5M5.5 11.5 12 5l6.5 6.5"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </button>
-  );
-}
-
-function PageLoading() {
-  return (
-    <div className="page-loading" role="status" aria-live="polite">
-      Carregando...
-    </div>
   );
 }
 
 export default function App() {
   return (
     <SeasonalExperience>
-      <Suspense fallback={<PageLoading />}>
-        <Routes>
-          <Route path="/" element={<CatalogPage />} />
-          <Route path="/produto/:slug" element={<ProductPage />} />
-          <Route path="/adm" element={<LoginPage />} />
-
-          <Route element={<RequireAdmin />}>
-            <Route path="/adm/painel" element={<DashboardPage />} />
-            <Route path="/adm/orcamento-3d" element={<PrintCostPage />} />
-            <Route path="/adm/vendas" element={<SalesPage />} />
-            <Route path="/adm/gastos" element={<ExpensesPage />} />
-            <Route path="/adm/infinitepay" element={<InfinitePayPage />} />
-          </Route>
-
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+      <Suspense fallback={<div className="empty-state">Carregando...</div>}>
+        <>
+          <Routes>
+            <Route path="/" element={<CatalogPage />} />
+            <Route path="/produto/:slug" element={<ProductPage />} />
+            <Route path="/adm" element={<LoginPage />} />
+            <Route element={<RequireAdmin />}>
+              <Route path="/adm/painel" element={<DashboardPage />} />
+              <Route path="/adm/orcamento-3d" element={<PrintCostPage />} />
+              <Route path="/adm/vendas" element={<SalesPage />} />
+              <Route path="/adm/gastos" element={<ExpensesPage />} />
+              <Route path="/adm/infinitepay" element={<InfinitePayPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          <BackToTop />
+        </>
       </Suspense>
-
-      <BackToTop />
     </SeasonalExperience>
   );
 }

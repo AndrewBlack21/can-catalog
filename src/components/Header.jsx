@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import companyLogo from "../assets/can-logo-outline.svg";
-import { supabase } from "../lib/supabase.js";
+import { isSupabaseConfigured } from "../lib/supabaseConfig.js";
+import { getSupabase } from "../lib/supabaseClient.js";
 import ChristmasGarland from "./ChristmasGarland.jsx";
 
 export default function Header({ admin = false }) {
@@ -9,20 +10,37 @@ export default function Header({ admin = false }) {
   const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState(false);
 
   useEffect(() => {
-    if (!supabase) return undefined;
+    if (!isSupabaseConfigured) return undefined;
+
     let alive = true;
+    let subscription = null;
 
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (alive) setSession(error ? null : data.session);
-    });
+    async function initializeAuth() {
+      try {
+        const client = await getSupabase();
+        if (!alive || !client) return;
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (alive) setSession(nextSession);
-    });
+        const { data, error } = await client.auth.getSession();
+        if (alive) setSession(error ? null : data.session);
+
+        const { data: authListener } = client.auth.onAuthStateChange(
+          (_event, nextSession) => {
+            if (alive) setSession(nextSession);
+          },
+        );
+
+        subscription = authListener.subscription;
+        if (!alive) subscription.unsubscribe();
+      } catch (error) {
+        console.error("Não foi possível inicializar a autenticação:", error);
+      }
+    }
+
+    initializeAuth();
 
     return () => {
       alive = false;
-      authListener.subscription.unsubscribe();
+      subscription?.unsubscribe();
     };
   }, []);
 
@@ -30,21 +48,30 @@ export default function Header({ admin = false }) {
     let alive = true;
 
     async function verifyAdmin() {
-      if (!supabase || !session?.user?.id) {
+      if (!isSupabaseConfigured || !session?.user?.id) {
         setIsAuthorizedAdmin(false);
         return;
       }
 
-      const { data, error } = await supabase
-        .from("catalog_admins")
-        .select("user_id")
-        .eq("user_id", session.user.id)
-        .maybeSingle();
+      try {
+        const client = await getSupabase();
+        if (!alive || !client) return;
 
-      if (alive) setIsAuthorizedAdmin(!error && Boolean(data));
+        const { data, error } = await client
+          .from("catalog_admins")
+          .select("user_id")
+          .eq("user_id", session.user.id)
+          .maybeSingle();
+
+        if (alive) setIsAuthorizedAdmin(!error && Boolean(data));
+      } catch (error) {
+        console.error("Não foi possível verificar o acesso administrativo:", error);
+        if (alive) setIsAuthorizedAdmin(false);
+      }
     }
 
     verifyAdmin();
+
     return () => {
       alive = false;
     };
