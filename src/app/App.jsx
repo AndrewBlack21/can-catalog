@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import CatalogPage from '../features/catalog/CatalogPage.jsx';
-import ProductPage from '../features/catalog/ProductPage.jsx';
-import LoginPage from '../features/admin/LoginPage.jsx';
 import RequireAdmin from '../features/admin/RequireAdmin.jsx';
-import DashboardPage from '../features/admin/DashboardPage.jsx';
-import PrintCostPage from '../features/admin/PrintCostPage.jsx';
-import SalesPage from '../features/admin/SalesPage.jsx';
-import ExpensesPage from '../features/admin/ExpensesPage.jsx';
-import InfinitePayPage from '../features/admin/InfinitePayPage.jsx';
 import SeasonalExperience from '../components/SeasonalExperience.jsx';
+
+const ProductPage = lazy(() => import('../features/catalog/ProductPage.jsx'));
+const LoginPage = lazy(() => import('../features/admin/LoginPage.jsx'));
+const DashboardPage = lazy(() => import('../features/admin/DashboardPage.jsx'));
+const PrintCostPage = lazy(() => import('../features/admin/PrintCostPage.jsx'));
+const SalesPage = lazy(() => import('../features/admin/SalesPage.jsx'));
+const ExpensesPage = lazy(() => import('../features/admin/ExpensesPage.jsx'));
+const InfinitePayPage = lazy(() => import('../features/admin/InfinitePayPage.jsx'));
 
 function BackToTop() {
   const [visible, setVisible] = useState(false);
@@ -41,22 +42,24 @@ function BackToTop() {
 export default function App() {
   return (
     <SeasonalExperience>
-    <>
-      <Routes>
-        <Route path="/" element={<CatalogPage />} />
-        <Route path="/produto/:slug" element={<ProductPage />} />
-        <Route path="/adm" element={<LoginPage />} />
-        <Route element={<RequireAdmin />}>
-          <Route path="/adm/painel" element={<DashboardPage />} />
-          <Route path="/adm/orcamento-3d" element={<PrintCostPage />} />
-          <Route path="/adm/vendas" element={<SalesPage />} />
-          <Route path="/adm/gastos" element={<ExpensesPage />} />
-          <Route path="/adm/infinitepay" element={<InfinitePayPage />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-      <BackToTop />
-    </>
+      <Suspense fallback={<div className="empty-state">Carregando...</div>}>
+        <>
+          <Routes>
+            <Route path="/" element={<CatalogPage />} />
+            <Route path="/produto/:slug" element={<ProductPage />} />
+            <Route path="/adm" element={<LoginPage />} />
+            <Route element={<RequireAdmin />}>
+              <Route path="/adm/painel" element={<DashboardPage />} />
+              <Route path="/adm/orcamento-3d" element={<PrintCostPage />} />
+              <Route path="/adm/vendas" element={<SalesPage />} />
+              <Route path="/adm/gastos" element={<ExpensesPage />} />
+              <Route path="/adm/infinitepay" element={<InfinitePayPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          <BackToTop />
+        </>
+      </Suspense>
     </SeasonalExperience>
   );
 }
