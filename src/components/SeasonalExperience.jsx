@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Snowflake, Sparkles } from 'lucide-react';
-import { supabase } from '../lib/supabase.js';
+import { isSupabaseConfigured } from '../lib/supabaseConfig.js';
+import { getSupabase } from '../lib/supabaseClient.js';
 import { fetchSeasonalTheme, setSeasonalThemeCache } from '../lib/seasonalThemeCache.js';
 import '../styles/seasonal.css';
 import '../styles/christmas-preview.css';
@@ -80,11 +81,17 @@ export default function SeasonalExperience({ children }) {
   }, []);
 
   const loadTheme = useCallback(async (force = false) => {
-    if (!supabase) return;
+    if (!isSupabaseConfigured) return;
     try {
+      const client = await getSupabase();
+      if (!client) return;
+
       const data = await fetchSeasonalTheme(async () => {
-        const { data: settings, error } = await supabase.from('site_seasonal_settings')
-          .select('theme, customization').eq('id', 1).maybeSingle();
+        const { data: settings, error } = await client
+          .from('site_seasonal_settings')
+          .select('theme, customization')
+          .eq('id', 1)
+          .maybeSingle();
         if (error) throw error;
         return settings;
       }, { force });
