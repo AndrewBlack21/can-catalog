@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Calculator, ChartNoAxesCombined, ImagePlus, LogOut, Megaphone, Package, PackagePlus, Palette, Pencil, RefreshCw, Save, Search, ShieldCheck, Star, Trash2, Wallet, X } from 'lucide-react';
 import Header from '../../components/Header.jsx';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase.js';
+import { supabase } from '../../lib/supabase.js';
 import { formatCurrency } from '../../utils/formatCurrency.js';
 import { productMediaUrl } from '../../utils/productMediaUrl.js';
 import '../../styles/infinitepay.css';
@@ -35,9 +35,6 @@ const getProductPrintDetails = (product) => {
 };
 
 export default function DashboardPage() {
-  const [session, setSession] = useState(undefined);
-  const [authorized, setAuthorized] = useState(false);
-  const [checkingAccess, setCheckingAccess] = useState(true);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [error, setError] = useState('');
@@ -68,44 +65,7 @@ export default function DashboardPage() {
     if (!c.error) setCategories(c.data || []);
   }
 
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    let alive = true;
-    supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
-      if (!alive) return;
-      const currentSession = sessionError ? null : data.session;
-      setSession(currentSession);
-      if (!currentSession) {
-        setAuthorized(false);
-        setCheckingAccess(false);
-        return;
-      }
-      const { data: admin, error: adminError } = await supabase
-        .from('catalog_admins')
-        .select('user_id')
-        .eq('user_id', currentSession.user.id)
-        .maybeSingle();
-      if (!alive) return;
-      const isAdmin = !adminError && Boolean(admin);
-      setAuthorized(isAdmin);
-      if (isAdmin) await loadData();
-      if (alive) setCheckingAccess(false);
-    }).catch(() => {
-      if (alive) {
-        setSession(null);
-        setAuthorized(false);
-        setCheckingAccess(false);
-      }
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
-      if (alive) setSession(next);
-    });
-    return () => { alive = false; listener.subscription.unsubscribe(); };
-  }, []);
-
-  if (!isSupabaseConfigured) return <Navigate to="/adm" replace />;
-  if (checkingAccess || session === undefined) return <div className="empty-state">Verificando sessão e permissões...</div>;
-  if (!session || !authorized) return <Navigate to="/adm" replace />;
+  useEffect(() => { void loadData(); }, []);
 
   async function logout() { await supabase.auth.signOut(); navigate('/adm'); }
   function resetForm() { setEditingId(null); setForm(blankProduct); setFiles([]); setExistingMedia([]); setError(''); setNotice(''); }
@@ -152,10 +112,7 @@ export default function DashboardPage() {
     setBusy(true); setError(''); setNotice('');
     try {
       if (media.cloudinary_public_id) {
-        await cloudinaryRequest('delete', {
-          publicId: media.cloudinary_public_id,
-          resourceType: media.cloudinary_resource_type || media.media_type || 'image'
-        });
+        await cloudinaryRequest('delete', { mediaId: media.id });
       }
       const { error: deleteRowError } = await supabase
         .from('product_images')
@@ -244,12 +201,15 @@ export default function DashboardPage() {
       const extension = file.name.split('.').pop()?.toLowerCase();
       const mediaType = file.type.startsWith('video/') || ['mp4','webm'].includes(extension) ? 'video' : 'image';
       try {
-        const signed = await cloudinaryRequest('sign-upload', { productId });
+        const signed = await cloudinaryRequest('sign-upload', {
+          productId, fileSize: file.size, fileType: file.type || extension
+        });
         const uploadBody = new FormData();
         uploadBody.append('file', file);
         uploadBody.append('api_key', signed.apiKey);
         uploadBody.append('timestamp', String(signed.timestamp));
         uploadBody.append('folder', signed.folder);
+        uploadBody.append('upload_preset', signed.uploadPreset);
         uploadBody.append('signature', signed.signature);
 
         const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/auto/upload`, {
@@ -261,19 +221,27 @@ export default function DashboardPage() {
           throw new Error(uploaded.error?.message || `Falha ao enviar ${file.name} para o Cloudinary.`);
         }
 
+        const verified = await cloudinaryRequest('verify-upload', {
+          productId,
+          publicId: uploaded.public_id,
+          resourceType: uploaded.resource_type || mediaType,
+          fileSize: file.size,
+          fileType: file.type || extension
+        });
+
         const imageRow = await supabase.from('product_images').insert({
           product_id: productId,
           storage_path: null,
           cloudinary_public_id: uploaded.public_id,
-          cloudinary_url: uploaded.secure_url,
-          cloudinary_resource_type: uploaded.resource_type || mediaType,
+          cloudinary_url: verified.secureUrl,
+          cloudinary_resource_type: verified.resourceType,
           alt_text: payload.name,
           media_type: mediaType,
           sort_order: nextSortOrder
         });
         if (imageRow.error) {
-          await cloudinaryRequest('delete', {
-            publicId: uploaded.public_id,
+          await cloudinaryRequest('delete-orphan', {
+            productId, publicId: uploaded.public_id,
             resourceType: uploaded.resource_type || mediaType
           }).catch(() => {});
           throw new Error(`Arquivo enviado, mas não foi possível registrar no banco: ${imageRow.error.message}`);
@@ -354,10 +322,7 @@ export default function DashboardPage() {
     try {
       for (const media of product.product_images || []) {
         if (media.cloudinary_public_id) {
-          await cloudinaryRequest('delete', {
-            publicId: media.cloudinary_public_id,
-            resourceType: media.cloudinary_resource_type || media.media_type || 'image'
-          });
+          await cloudinaryRequest('delete', { mediaId: media.id });
         }
       }
       const { error: deleteError } = await supabase.from('products').delete().eq('id', product.id);

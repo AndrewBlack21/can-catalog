@@ -139,7 +139,7 @@ export default function SeasonalSettings() {
       const signResponse = await fetch('/api/cloudinary-media', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ action })
+        body: JSON.stringify({ action, fileSize: file.size, fileType: file.type || file.name.split('.').pop()?.toLowerCase() })
       });
       const signed = await signResponse.json().catch(() => ({}));
       if (!signResponse.ok) throw new Error(signed.error || 'Não foi possível preparar o upload.');
@@ -148,11 +148,26 @@ export default function SeasonalSettings() {
       body.append('api_key', signed.apiKey);
       body.append('timestamp', String(signed.timestamp));
       body.append('folder', signed.folder);
+      body.append('upload_preset', signed.uploadPreset);
       body.append('signature', signed.signature);
       const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body });
       const uploaded = await uploadResponse.json().catch(() => ({}));
-      if (!uploadResponse.ok || !uploaded.secure_url) throw new Error(uploaded.error?.message || 'O Cloudinary não conseguiu enviar a imagem.');
-      return uploaded.secure_url;
+      if (!uploadResponse.ok || !uploaded.secure_url || !uploaded.public_id) throw new Error(uploaded.error?.message || 'O Cloudinary não conseguiu enviar a imagem.');
+      const verified = await fetch('/api/cloudinary-media', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({
+          action: 'verify-site-upload',
+          siteAsset: action === 'sign-hero-upload' ? 'hero' : 'background',
+          publicId: uploaded.public_id,
+          resourceType: uploaded.resource_type || 'image',
+          fileSize: file.size,
+          fileType: file.type || file.name.split('.').pop()?.toLowerCase()
+        })
+      });
+      const verification = await verified.json().catch(() => ({}));
+      if (!verified.ok || !verification.secureUrl) throw new Error(verification.error || 'Não foi possível validar a imagem enviada.');
+      return verification.secureUrl;
     };
     let nextCustomization = customization;
     if (backgroundFile) {

@@ -18,7 +18,7 @@ export default function ProductPage() {
   const [mediaIndex, setMediaIndex] = useState(0);
   useEffect(() => {
     if (!isSupabaseConfigured) { setLoading(false); return; }
-    supabase.from("products").select("*,product_images(*)").eq("slug", slug).eq("published", true).maybeSingle()
+    supabase.from("products").select("id,name,slug,description,price,price_mode,availability,customization_enabled,available_colors,infinitepay_product_url,product_images(id,storage_path,cloudinary_url,cloudinary_resource_type,media_type,sort_order,alt_text)").eq("slug", slug).eq("published", true).maybeSingle()
       .then(({ data }) => { setProduct(data); setMediaIndex(0); setLoading(false); });
   }, [slug]);
   const media = [...(product?.product_images || [])].filter(item => item.cloudinary_url || (typeof item.storage_path === "string" && /^https?:\/\//i.test(item.storage_path))).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));

@@ -1,0 +1,31 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SELECT plan(11);
+
+INSERT INTO auth.users(id, email, aud, role, encrypted_password, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+VALUES ('00000000-0000-0000-0000-000000000121','audit-admin@example.test','authenticated','authenticated','', '{}','{}',now(),now()), ('00000000-0000-0000-0000-000000000122','audit-user@example.test','authenticated','authenticated','', '{}','{}',now(),now()) ON CONFLICT(id) DO NOTHING;
+INSERT INTO public.catalog_admins(user_id) VALUES ('00000000-0000-0000-0000-000000000121') ON CONFLICT DO NOTHING;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000121',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+INSERT INTO public.sales(id,total_amount,notes) VALUES ('00000000-0000-0000-0000-000000000121',0,'audit fixture');
+SELECT ok((SELECT created_by='00000000-0000-0000-0000-000000000121'::uuid FROM public.sales WHERE id='00000000-0000-0000-0000-000000000121'),'sale creation author is set');
+INSERT INTO public.sale_items(id,sale_id,product_name,quantity,unit_price,line_total) VALUES ('00000000-0000-0000-0000-000000000121','00000000-0000-0000-0000-000000000121','Audit item',1,1,1);
+SELECT ok((SELECT created_by='00000000-0000-0000-0000-000000000121'::uuid FROM public.sale_items WHERE id='00000000-0000-0000-0000-000000000121'),'sale item author is set');
+UPDATE public.sale_items SET quantity=2 WHERE id='00000000-0000-0000-0000-000000000121';
+SELECT ok((SELECT updated_by='00000000-0000-0000-0000-000000000121'::uuid FROM public.sale_items WHERE id='00000000-0000-0000-0000-000000000121'),'sale item updated_by is set');
+SELECT ok((SELECT count(*)>=3 FROM public.audit_logs WHERE table_name IN ('sales','sale_items')),'sale and item operations create audit records');
+SELECT ok((SELECT count(*)=1 FROM public.audit_logs WHERE table_name='sale_items' AND operation='UPDATE'),'update operation logged');
+SELECT ok((SELECT old_data IS NOT NULL AND new_data IS NOT NULL FROM public.audit_logs WHERE table_name='sale_items' AND operation='UPDATE'),'update stores old and new snapshots');
+SELECT throws_ok('UPDATE public.audit_logs SET operation=''DELETE'' WHERE table_name=''sales''','42501',NULL,'API cannot update audit log');
+SELECT throws_ok('DELETE FROM public.audit_logs WHERE table_name=''sales''','42501',NULL,'API cannot delete audit log');
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000122',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+SELECT is((SELECT count(*)::int FROM public.audit_logs),0,'non-admin cannot read audit log');
+SELECT throws_ok('INSERT INTO public.sales(total_amount) VALUES(0)','42501',NULL,'non-admin sales insert blocked');
+RESET ROLE;
+SELECT ok((SELECT count(*)>0 FROM public.audit_logs WHERE table_name='catalog_admins'),'admin promotion audit captured');
+SELECT * FROM finish();
+ROLLBACK;

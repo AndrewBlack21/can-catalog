@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, CircleDollarSign, ClipboardList, LogOut, Pencil, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import Header from '../../components/Header.jsx';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase.js';
+import { supabase } from '../../lib/supabase.js';
 
 const money = value => Number(value || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const localDateTime = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
@@ -11,7 +11,6 @@ const monthKey = value => { const date=new Date(value); return `${date.getFullYe
 const monthLabel = value => { const [year,month]=value.split('-'); return new Date(Number(year),Number(month)-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}); };
 
 export default function SalesPage(){
-  const [session,setSession]=useState(undefined),[authorized,setAuthorized]=useState(false),[checking,setChecking]=useState(true);
   const [products,setProducts]=useState([]),[sales,setSales]=useState([]),[lines,setLines]=useState([newLine()]);
   const [reportMonth,setReportMonth]=useState(monthKey(new Date()));
   const [soldAt,setSoldAt]=useState(localDateTime()),[notes,setNotes]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[editingSaleId,setEditingSaleId]=useState(null);
@@ -24,21 +23,7 @@ export default function SalesPage(){
     if(p.error) setError('Não foi possível carregar os produtos: '+p.error.message); else setProducts(p.data||[]);
     if(s.error) setError('Não foi possível carregar o histórico: '+s.error.message); else setSales(s.data||[]);
   }
-  useEffect(()=>{
-    if(!isSupabaseConfigured)return;
-    let alive=true;
-    supabase.auth.getSession().then(async ({data,error:sessionError})=>{
-      if(!alive)return;
-      const current=sessionError?null:data.session;setSession(current);
-      if(!current){setChecking(false);return;}
-      const {data:admin,error:adminError}=await supabase.from('catalog_admins').select('user_id').eq('user_id',current.user.id).maybeSingle();
-      if(!alive)return;
-      const ok=!adminError&&!!admin;setAuthorized(ok);
-      if(ok) await loadData();
-      if(alive)setChecking(false);
-    }).catch(()=>{if(alive){setSession(null);setChecking(false);}});
-    return()=>{alive=false;};
-  },[]);
+  useEffect(() => { void loadData(); }, []);
   const total=useMemo(()=>lines.reduce((sum,line)=>sum+(Number(line.quantity)||0)*(Number(line.unit_price)||0),0),[lines]);
   const monthSales=useMemo(()=>sales.filter(sale=>monthKey(sale.sold_at)===reportMonth),[sales,reportMonth]);
   const revenue=monthSales.reduce((sum,sale)=>sum+Number(sale.total_amount||0),0);
@@ -67,7 +52,14 @@ export default function SalesPage(){
       }
       setEditingSaleId(null);setLines([newLine()]);setNotes('');setSoldAt(localDateTime());await loadData();setNotice('Venda atualizada com sucesso.');setBusy(false);return;
     }
-    const {data:sale,error:saleError}=await supabase.from('sales').insert({sold_at:new Date(soldAt).toISOString(),total_amount:amount,notes:notes.trim()||null,created_by:session.user.id}).select('id').single();
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    const user = userData?.user;
+    if (userError || !user) {
+      setError('Sua sessão expirou. Entre novamente para registrar a venda.');
+      setBusy(false);
+      return;
+    }
+    const {data:sale,error:saleError}=await supabase.from('sales').insert({sold_at:new Date(soldAt).toISOString(),total_amount:amount,notes:notes.trim()||null,created_by:user.id}).select('id').single();
     if(saleError||!sale){setError('Não foi possível registrar a venda: '+(saleError?.message||'registro não retornado'));setBusy(false);return;}
     const payload=valid.map(line=>({sale_id:sale.id,product_id:line.product_id,product_name:products.find(p=>p.id===line.product_id)?.name||line.product_name,quantity:Number(line.quantity),unit_price:Number(line.unit_price),line_total:Number(line.quantity)*Number(line.unit_price)}));
     const {error:itemError}=await supabase.from('sale_items').insert(payload);
@@ -83,9 +75,6 @@ export default function SalesPage(){
   }
   function cancelEditSale(){setEditingSaleId(null);setLines([newLine()]);setNotes('');setSoldAt(localDateTime());setError('');}
   async function logout(){await supabase.auth.signOut();navigate('/adm');}
-  if(!isSupabaseConfigured)return <Navigate to="/adm" replace/>;
-  if(checking||session===undefined)return <div className="empty-state">Verificando sessão e permissões...</div>;
-  if(!session||!authorized)return <Navigate to="/adm" replace/>;
   return <><Header admin/><main className="admin-main sales-main">
     <div className="admin-title-row"><div><button className="sales-back" onClick={()=>navigate('/adm/painel')}><ArrowLeft size={15}/> Painel administrativo</button><span className="eyebrow"><ClipboardList size={14}/> CONTROLE INTERNO</span><h1>Controle de<br/><em>vendas.</em></h1><p>Registre os produtos que saíram, as quantidades e os valores realmente vendidos.</p></div><div className="admin-title-actions"><button className="button button-outline" onClick={loadData} disabled={busy}><RefreshCw size={15}/> Atualizar</button><button className="button button-outline" onClick={logout}><LogOut size={16}/> Sair</button></div></div>
     <section className="monthly-sales-report"><div className="monthly-report-heading"><div><span className="eyebrow">RESUMO COMERCIAL</span><h2>Histórico <em>mensal</em></h2><p>Resumo das vendas e produtos vendidos no período.</p></div><label className="monthly-picker">Mês de referência<input type="month" value={reportMonth} onChange={e=>setReportMonth(e.target.value)}/></label></div><div className="monthly-report-cards"><article><span>Faturamento do mês</span><strong>{money(revenue)}</strong></article><article><span>Peças vendidas</span><strong>{soldUnits}</strong></article><article><span>Pedidos registrados</span><strong>{monthSales.length}</strong></article><article><span>Produtos diferentes</span><strong>{distinctProducts}</strong></article></div><div className="monthly-product-report"><div className="admin-section-heading"><div><h3>Produtos vendidos</h3><p>{monthLabel(reportMonth)}</p></div></div>{productTotals.length?<div className="monthly-product-list">{productTotals.map(item=><article key={item.name}><div><strong>{item.name}</strong><small>{item.quantity} unidade(s)</small></div><b>{money(item.revenue)}</b></article>)}</div>:<div className="empty-state"><CircleDollarSign size={24}/><h3>Sem vendas neste mês</h3><p>Quando registrar vendas no período, os totais aparecerão aqui.</p></div>}</div></section>

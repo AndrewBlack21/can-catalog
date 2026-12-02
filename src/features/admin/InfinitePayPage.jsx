@@ -1,15 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Check, ExternalLink, Link2, LogOut, RefreshCw, Search, Store, X } from "lucide-react";
 import Header from "../../components/Header.jsx";
-import { isSupabaseConfigured, supabase } from "../../lib/supabase.js";
+import { supabase } from "../../lib/supabase.js";
 import { getInfinitePayUrl, validateInfinitePayUrl } from "../../utils/infinitePay.js";
 import { productMediaUrl } from "../../utils/productMediaUrl.js";
 
 export default function InfinitePayPage() {
-  const [session, setSession] = useState(undefined);
-  const [authorized, setAuthorized] = useState(false);
-  const [checking, setChecking] = useState(true);
   const [products, setProducts] = useState([]);
   const [drafts, setDrafts] = useState({});
   const [query, setQuery] = useState("");
@@ -34,24 +31,7 @@ export default function InfinitePayPage() {
     setDrafts(Object.fromEntries(rows.map(product => [product.id, product.infinitepay_product_url || ""])));
   }
 
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    let alive = true;
-    supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
-      if (!alive) return;
-      const current = sessionError ? null : data.session;
-      setSession(current);
-      if (!current) { setChecking(false); return; }
-      const { data: admin, error: adminError } = await supabase
-        .from("catalog_admins").select("user_id").eq("user_id", current.user.id).maybeSingle();
-      if (!alive) return;
-      const allowed = !adminError && Boolean(admin);
-      setAuthorized(allowed);
-      if (allowed) await loadProducts();
-      if (alive) setChecking(false);
-    }).catch(() => { if (alive) { setSession(null); setChecking(false); } });
-    return () => { alive = false; };
-  }, []);
+  useEffect(() => { void loadProducts(); }, []);
 
   const linkedCount = products.filter(product => getInfinitePayUrl(product.infinitepay_product_url)).length;
   const filteredProducts = useMemo(() => products.filter(product => {
@@ -81,9 +61,6 @@ export default function InfinitePayPage() {
   }
 
   async function logout() { await supabase.auth.signOut(); navigate("/adm"); }
-  if (!isSupabaseConfigured) return <Navigate to="/adm" replace />;
-  if (checking || session === undefined) return <div className="empty-state">Verificando sessão e permissões...</div>;
-  if (!session || !authorized) return <Navigate to="/adm" replace />;
 
   return <>
     <Header admin />
