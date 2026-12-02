@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import CatalogPage from '../features/catalog/CatalogPage.jsx';
-import RequireAdmin from '../features/admin/RequireAdmin.jsx';
+const RequireAdmin = lazy(() => import('../features/admin/RequireAdmin.jsx'));
 import SeasonalExperience from '../components/SeasonalExperience.jsx';
 
 const ProductPage = lazy(() => import('../features/catalog/ProductPage.jsx'));
