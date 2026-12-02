@@ -13,7 +13,8 @@ import {
 import Header from "../../components/Header.jsx";
 import Footer from "../../components/Footer.jsx";
 import ProductCard from "../../components/ProductCard.jsx";
-import { isSupabaseConfigured, supabase } from "../../lib/supabase.js";
+import { isSupabaseConfigured } from "../../lib/supabaseConfig.js";
+import { getSupabase } from "../../lib/supabaseClient.js";
 import imagemHero from "../../assets/Logo-Hero.png";
 
 export default function CatalogPage() {
