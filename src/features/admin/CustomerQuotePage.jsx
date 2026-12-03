@@ -244,53 +244,64 @@ export default function CustomerQuotePage() {
   function useSuggestedPrice(itemId) {
     setItems(current => current.map(item => item.id === itemId ? { ...item, priceMode: 'suggested' } : item));
   }
+  async function generateQuotePdf() {
+    const [{ pdf }, { default: CustomerQuotePDF }] = await Promise.all([
+      import('@react-pdf/renderer'),
+      import('./pdf/CustomerQuotePDF.jsx')
+    ]);
+    const pdfItems = items.map(item => {
+      const product = products.find(row => row.id === item.productId);
+      let productImage = product?.image || '';
+      if (productImage.includes('/upload/')) {
+        productImage = productImage.replace('/upload/f_auto,', '/upload/f_jpg,');
+      }
+      return {
+        ...item,
+        productName: product?.name || '',
+        productImage: item.source === 'catalog' ? productImage : ''
+      };
+    });
+    const discountLabel = 'Desconto à vista (' + (discountType === 'percent' ? rawDiscount + '%' : 'valor fixo') + ')';
+    const document = (
+      <CustomerQuotePDF
+        customer={customer}
+        validity={formattedValidity}
+        issueDate={issueDate}
+        items={pdfItems}
+        notes={notes}
+        subtotal={subtotal}
+        discount={discount}
+        discountLabel={discountLabel}
+        total={total}
+        money={money}
+      />
+    );
+    const blob = await pdf(document).toBlob();
+    const safeCustomer = (customer || 'cliente').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+    return {
+      blob,
+      fileName: 'CAN-GROUP-orcamento-' + (safeCustomer || 'cliente') + '.pdf'
+    };
+  }
+
+  function downloadQuotePdf(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const link = window.document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    window.document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   async function handlePrint() {
-    if (generatingPdf) return;
+    if (generatingPdf) return false;
     setGeneratingPdf(true);
     setError('');
     try {
-      // Carrega o gerador apenas quando o usuário solicita o documento.
-      const [{ pdf }, { default: CustomerQuotePDF }] = await Promise.all([
-        import('@react-pdf/renderer'),
-        import('./pdf/CustomerQuotePDF.jsx')
-      ]);
-      const pdfItems = items.map(item => {
-        const product = products.find(row => row.id === item.productId);
-        let productImage = product?.image || '';
-        if (productImage.includes('/upload/')) {
-          productImage = productImage.replace('/upload/f_auto,', '/upload/f_jpg,');
-        }
-        return {
-          ...item,
-          productName: product?.name || '',
-          productImage: item.source === 'catalog' ? productImage : ''
-        };
-      });
-      const discountLabel = 'Desconto à vista (' + (discountType === 'percent' ? rawDiscount + '%' : 'valor fixo') + ')';
-      const document = (
-        <CustomerQuotePDF
-          customer={customer}
-          validity={formattedValidity}
-          issueDate={issueDate}
-          items={pdfItems}
-          notes={notes}
-          subtotal={subtotal}
-          discount={discount}
-          discountLabel={discountLabel}
-          total={total}
-          money={money}
-        />
-      );
-      const blob = await pdf(document).toBlob();
-      const url = URL.createObjectURL(blob);
-      const link = window.document.createElement('a');
-      const safeCustomer = (customer || 'cliente').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
-      link.href = url;
-      link.download = 'CAN-GROUP-orcamento-' + (safeCustomer || 'cliente') + '.pdf';
-      window.document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const { blob, fileName } = await generateQuotePdf();
+      downloadQuotePdf(blob, fileName);
       return true;
     } catch (pdfError) {
       console.error('Falha ao gerar PDF do orçamento.', pdfError);
@@ -301,28 +312,66 @@ export default function CustomerQuotePage() {
     }
   }
 
-  async function handleSendEmail() {
-    if (!customerEmail.trim()) {
+  function getQuoteMessage() {
+    return `Olá${customer ? `, ${customer}` : ''}, tudo bem?\\n\\nEncaminho em anexo o orçamento preparado especialmente para você, com os detalhes dos produtos, valores e condições da proposta.\\n\\nAgradecemos pela oportunidade e ficamos à disposição para esclarecer qualquer dúvida ou realizar os ajustes necessários.\\n\\nSerá um prazer atender você!\\n\\nCAN GROUP`;
+  }
+
+  async function shareQuote(channel) {
+    if (generatingPdf) return;
+    const email = customerEmail.trim();
+    const phone = customerWhatsapp.replace(/\\D/g, '');
+    if (channel === 'email' && !email) {
       setError('Informe o e-mail do cliente antes de preparar a mensagem.');
       return;
     }
-    const pdfReady = await handlePrint();
-    if (!pdfReady) return;
-    const subject = `Orçamento CAN GROUP${customer ? ` - ${customer}` : ''}`;
-    const body = `Olá${customer ? `, ${customer}` : ''}, tudo bem?\n\nEncaminho em anexo o orçamento preparado especialmente para você, com os detalhes dos produtos, valores e condições da proposta.\n\nAgradecemos pela oportunidade e ficamos à disposição para esclarecer qualquer dúvida ou realizar os ajustes necessários.\n\nSerá um prazer atender você!\n\nCAN GROUP`;
-    window.location.href = `mailto:${encodeURIComponent(customerEmail.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  }
-
-  async function handleSendWhatsapp() {
-    const phone = customerWhatsapp.replace(/\D/g, '');
-    if (!phone) {
+    if (channel === 'whatsapp' && !phone) {
       setError('Informe o WhatsApp do cliente com DDD antes de preparar a mensagem.');
       return;
     }
-    const pdfReady = await handlePrint();
-    if (!pdfReady) return;
-    const body = `Olá${customer ? `, ${customer}` : ''}, tudo bem?\n\nEncaminho em anexo o orçamento preparado especialmente para você, com os detalhes dos produtos, valores e condições da proposta.\n\nAgradecemos pela oportunidade e ficamos à disposição para esclarecer qualquer dúvida ou realizar os ajustes necessários.\n\nSerá um prazer atender você!\n\nCAN GROUP`;
-    window.location.href = `https://wa.me/${phone}?text=${encodeURIComponent(body)}`;
+
+    setGeneratingPdf(true);
+    setError('');
+    try {
+      const { blob, fileName } = await generateQuotePdf();
+      const file = new File([blob], fileName, { type: 'application/pdf' });
+      const shareData = {
+        title: `Orçamento CAN GROUP${customer ? ` - ${customer}` : ''}`,
+        text: getQuoteMessage(),
+        files: [file]
+      };
+
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share(shareData);
+          return;
+        } catch (shareError) {
+          if (shareError?.name === 'AbortError') return;
+          console.warn('Compartilhamento nativo indisponível neste momento; usando envio por link.', shareError);
+        }
+      }
+
+      downloadQuotePdf(blob, fileName);
+      const fallbackMessage = `${getQuoteMessage()}\\n\\nO PDF do orçamento foi baixado no seu dispositivo. Por favor, anexe o arquivo baixado antes de enviar.`;
+      if (channel === 'email') {
+        const subject = `Orçamento CAN GROUP${customer ? ` - ${customer}` : ''}`;
+        window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(fallbackMessage)}`;
+      } else {
+        window.location.href = `https://wa.me/${phone}?text=${encodeURIComponent(fallbackMessage)}`;
+      }
+    } catch (pdfError) {
+      console.error('Falha ao gerar ou compartilhar PDF do orçamento.', pdfError);
+      setError('Não foi possível preparar o PDF para envio. Verifique as imagens dos produtos e tente novamente.');
+    } finally {
+      setGeneratingPdf(false);
+    }
+  }
+
+  function handleSendEmail() {
+    return shareQuote('email');
+  }
+
+  function handleSendWhatsapp() {
+    return shareQuote('whatsapp');
   }
 
   function handleImage(itemId, file) {
@@ -440,7 +489,7 @@ export default function CustomerQuotePage() {
 
         <section className="quote-panel quote-send-panel">
           <h2>Enviar orçamento</h2>
-          <p>O PDF será baixado e a mensagem será aberta no canal escolhido. Anexe o arquivo baixado antes de enviar.</p>
+          <p>Em navegadores compatíveis, o PDF será anexado ao compartilhamento nativo. Se não houver suporte, o arquivo será baixado e a mensagem abrirá pronta para você anexá-lo.</p>
           <div className="quote-send-actions">
             <button className="button button-dark" type="button" onClick={handleSendWhatsapp} disabled={generatingPdf}><MessageCircle size={16} /> Enviar pelo WhatsApp</button>
             <button className="button button-outline" type="button" onClick={handleSendEmail} disabled={generatingPdf}><Mail size={16} /> Enviar por e-mail</button>
