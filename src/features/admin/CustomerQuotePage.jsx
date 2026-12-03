@@ -164,6 +164,22 @@ export default function CustomerQuotePage() {
   function useSuggestedPrice(itemId) {
     setItems(current => current.map(item => item.id === itemId ? { ...item, priceMode: 'suggested' } : item));
   }
+  async function handlePrint() {
+    const images = [...document.querySelectorAll('.quote-item img.quote-item-image')];
+    await Promise.all(images.map(image => (
+      image.complete
+        ? Promise.resolve()
+        : new Promise(resolve => {
+          image.addEventListener('load', resolve, { once: true });
+          image.addEventListener('error', resolve, { once: true });
+        })
+    )));
+    await Promise.all(images.map(image => (
+      typeof image.decode === 'function' ? image.decode().catch(() => {}) : Promise.resolve()
+    )));
+    window.print();
+  }
+
   function handleImage(itemId, file) {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
@@ -186,7 +202,7 @@ export default function CustomerQuotePage() {
       <main className="customer-quote-shell">
         <div className="quote-toolbar">
           <button className="button button-outline" type="button" onClick={() => navigate('/adm/painel')}><ArrowLeft size={16} /> Voltar ao painel</button>
-          <button className="button button-dark" type="button" onClick={() => window.print()}><Printer size={16} /> Imprimir / Salvar PDF</button>
+          <button className="button button-dark" type="button" onClick={handlePrint}><Printer size={16} /> Imprimir / Salvar PDF</button>
         </div>
         <header className="quote-heading">
           <span className="eyebrow">CAN GROUP · PROPOSTA COMERCIAL</span>
