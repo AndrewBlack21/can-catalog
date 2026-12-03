@@ -58,26 +58,25 @@ export default function CustomerQuotePage() {
     let active = true;
     async function loadProducts() {
       try {
-        const { data: filamentData, error: filamentError } = await supabase.from('filament_types')
-          .select('id, name, material, color, spool_weight_g, spool_price, active')
-          .eq('active', true).order('name');
-        if (filamentError) throw filamentError;
+        const [filamentResult, productResult] = await Promise.all([
+          supabase.from('filament_types').select('id, name, material, color, spool_weight_g, spool_price, active').eq('active', true).order('name'),
+          supabase.from('products').select('id, name, product_images(*), product_print_details(filament_weight_g, print_time_hours, print_time_minutes)').eq('published', true).order('name')
+        ]);
         if (!active) return;
-        setFilaments(filamentData || []);
-        const { data, error: queryError } = await supabase.from('products')
-          .select('id, name, product_images(*), product_print_details(filament_weight_g, print_time_hours, print_time_minutes)')
-          .eq('published', true)
-          .order('name');
-        if (queryError) throw queryError;
-        if (!active) return;
-        setProducts((data || []).map(product => {
+        if (filamentResult.error) {
+          setError('Não foi possível carregar os filamentos. Confira as permissões do banco; o orçamento poderá ser preenchido manualmente.');
+        } else {
+          const filamentData = filamentResult.data || [];
+          setFilaments(filamentData);
+          setItems(current => current.map(item => item.filamentId || !filamentData.length
+            ? item : { ...item, filamentId: filamentData[0].id }));
+        }
+        if (productResult.error) throw productResult.error;
+        setProducts((productResult.data || []).map(product => {
           const images = [...(product.product_images || [])].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
           const image = images.find(media => media.cloudinary_url && media.cloudinary_resource_type !== 'video') || images.find(media => media.media_type !== 'video');
           return { ...product, image: productMediaUrl(image, 500) || '' };
         }));
-        setItems(current => current.map(item => item.filamentId || !filamentData?.length
-          ? item : { ...item, filamentId: filamentData[0].id }));
-        setError('');
       } catch (loadError) {
         if (active) setError(`Falha ao carregar produtos do catálogo: ${loadError?.message || 'verifique a conexão e as permissões.'} Você ainda pode adicionar um item personalizado.`);
       } finally {
