@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
 import { formatCurrency } from '../../utils/formatCurrency.js';
+import { productMediaUrl } from '../../utils/productMediaUrl.js';
 import '../../styles/customer-quote.css';
 
 const newItem = () => ({ id: crypto.randomUUID(), productId: '', dimensionCm: '', specification: '', quantity: 1, unitPrice: '' });
@@ -32,7 +33,7 @@ export default function CustomerQuotePage() {
         if (queryError) setError('Não foi possível carregar os produtos do catálogo.');
         setProducts((data || []).map((product) => ({
           ...product,
-          image: [...(product.product_images || [])].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))[0]?.url || ''
+          image: productMediaUrl([...(product.product_images || [])].find(media => media.media_type !== 'video'), 500) || ''
         })));
         setLoading(false);
       });
