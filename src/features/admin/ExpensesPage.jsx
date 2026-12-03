@@ -73,21 +73,71 @@ export default function ExpensesPage() {
     });
   }
   async function saveExpense(event) {
-    event.preventDefault(); setError(''); setNotice('');
-    const amount = Number(form.total_amount), count = Number(form.installments_count), paid = Number(form.installments_paid);
-    if (!form.title.trim() || !Number.isFinite(amount) || amount <= 0) { setError('Informe a descrição e um valor total válido.'); return; }
-    if (!Number.isInteger(count) || count < 1 || count > 48 || !Number.isInteger(paid) || paid < 0 || paid > count) { setError('Confira a quantidade de parcelas e quantas já foram pagas.'); return; }
-    if (form.payment_method !== 'credit' && (count !== 1 || paid !== 1)) { setError('Compras no débito, Pix, dinheiro ou transferência são registradas como quitadas.'); return; }
+    event.preventDefault();
+    setError('');
+    setNotice('');
+
+    const amount = Number(form.total_amount);
+    const count = Number(form.installments_count);
+    const paid = Number(form.installments_paid);
+    if (!form.title.trim() || !Number.isFinite(amount) || amount <= 0) {
+      setError('Informe a descrição e um valor total válido.');
+      return;
+    }
+    if (!Number.isInteger(count) || count < 1 || count > 48 || !Number.isInteger(paid) || paid < 0 || paid > count) {
+      setError('Confira a quantidade de parcelas e quantas já foram pagas.');
+      return;
+    }
+    if (form.payment_method !== 'credit' && (count !== 1 || paid !== 1)) {
+      setError('Compras no débito, Pix, dinheiro ou transferência são registradas como quitadas.');
+      return;
+    }
+
+    const isEditing = Boolean(editingId);
     setBusy(true);
-    const payload = {
-      title: form.title.trim(), category: form.category, filament_type_id: form.category === 'filament' ? (form.filament_type_id || null) : null, supplier: form.supplier.trim() || null,
-      purchase_date: form.purchase_date, total_amount: amount, payment_method: form.payment_method,
-      installments_count: count, installments_paid: paid, first_due_date: form.payment_method === 'credit' ? (form.first_due_date || null) : null,
-      description: form.description.trim() || null, ...(editingId ? {} : { created_by: session.user.id })
-    };
-    const result = editingId ? await supabase.from('can_expenses').update(payload).eq('id', editingId) : await supabase.from('can_expenses').insert(payload);
-    if (result.error) { setError('Não foi possível salvar o gasto: ' + result.error.message); setBusy(false); return; }
-    await loadExpenses(); resetForm(); setNotice(editingId ? 'Gasto atualizado com sucesso.' : 'Gasto registrado com sucesso.'); setBusy(false);
+    try {
+      let createdBy = null;
+      if (!isEditing) {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!authData?.user?.id) {
+          setError('Sua sessão expirou. Entre novamente no painel para registrar o gasto.');
+          return;
+        }
+        createdBy = authData.user.id;
+      }
+
+      const payload = {
+        title: form.title.trim(),
+        category: form.category,
+        filament_type_id: form.category === 'filament' ? (form.filament_type_id || null) : null,
+        supplier: form.supplier.trim() || null,
+        purchase_date: form.purchase_date,
+        total_amount: amount,
+        payment_method: form.payment_method,
+        installments_count: count,
+        installments_paid: paid,
+        first_due_date: form.payment_method === 'credit' ? (form.first_due_date || null) : null,
+        description: form.description.trim() || null,
+        ...(!isEditing ? { created_by: createdBy } : {})
+      };
+
+      const result = isEditing
+        ? await supabase.from('can_expenses').update(payload).eq('id', editingId)
+        : await supabase.from('can_expenses').insert(payload);
+
+      if (result.error) throw result.error;
+
+      const successMessage = isEditing ? 'Gasto atualizado com sucesso.' : 'Gasto registrado com sucesso.';
+      resetForm();
+      await loadExpenses();
+      setNotice(successMessage);
+    } catch (saveError) {
+      console.error('Falha ao salvar gasto da CAN GROUP.', saveError);
+      setError('Não foi possível salvar o gasto: ' + (saveError?.message || 'erro inesperado. Tente novamente.'));
+    } finally {
+      setBusy(false);
+    }
   }
   function editExpense(item) {
     setEditingId(item.id);
