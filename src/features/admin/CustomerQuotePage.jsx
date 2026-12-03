@@ -65,7 +65,7 @@ export default function CustomerQuotePage() {
         if (!active) return;
         setFilaments(filamentData || []);
         const { data, error: queryError } = await supabase.from('products')
-          .select('id, name, product_images(*)')
+          .select('id, name, product_images(*), product_print_details(filament_weight_g, print_time_hours, print_time_minutes)')
           .eq('published', true)
           .order('name');
         if (queryError) throw queryError;
