@@ -314,7 +314,7 @@ export default function CustomerQuotePage() {
   }
 
   async function handleSendWhatsapp() {
-    const phone = customerWhatsapp.replace(/\\D/g, '');
+    const phone = customerWhatsapp.replace(/\D/g, '');
     if (!phone) {
       setError('Informe o WhatsApp do cliente com DDD antes de preparar a mensagem.');
       return;
