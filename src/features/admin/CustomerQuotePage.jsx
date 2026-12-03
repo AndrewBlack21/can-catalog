@@ -291,9 +291,11 @@ export default function CustomerQuotePage() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return true;
     } catch (pdfError) {
       console.error('Falha ao gerar PDF do orçamento.', pdfError);
       setError('Não foi possível gerar o PDF. Verifique as imagens dos produtos e tente novamente.');
+      return false;
     } finally {
       setGeneratingPdf(false);
     }
@@ -304,7 +306,8 @@ export default function CustomerQuotePage() {
       setError('Informe o e-mail do cliente antes de preparar a mensagem.');
       return;
     }
-    await handlePrint();
+    const pdfReady = await handlePrint();
+    if (!pdfReady) return;
     const subject = `Orçamento CAN GROUP${customer ? ` - ${customer}` : ''}`;
     const body = `Olá${customer ? `, ${customer}` : ''}, tudo bem?\n\nEncaminho em anexo o orçamento preparado especialmente para você, com os detalhes dos produtos, valores e condições da proposta.\n\nAgradecemos pela oportunidade e ficamos à disposição para esclarecer qualquer dúvida ou realizar os ajustes necessários.\n\nSerá um prazer atender você!\n\nCAN GROUP\n\nAnexe o PDF baixado antes de enviar.`;
     window.location.href = `mailto:${encodeURIComponent(customerEmail.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -316,7 +319,8 @@ export default function CustomerQuotePage() {
       setError('Informe o WhatsApp do cliente com DDD antes de preparar a mensagem.');
       return;
     }
-    await handlePrint();
+    const pdfReady = await handlePrint();
+    if (!pdfReady) return;
     const body = `Olá${customer ? `, ${customer}` : ''}, tudo bem?\n\nEncaminho em anexo o orçamento preparado especialmente para você, com os detalhes dos produtos, valores e condições da proposta.\n\nAgradecemos pela oportunidade e ficamos à disposição para esclarecer qualquer dúvida ou realizar os ajustes necessários.\n\nSerá um prazer atender você!\n\nCAN GROUP\n\nAnexe o PDF baixado antes de enviar.`;
     window.location.href = `https://wa.me/${phone}?text=${encodeURIComponent(body)}`;
   }
