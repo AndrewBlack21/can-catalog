@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, FileDown, ImagePlus, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, FileDown, ImagePlus, Mail, MessageCircle, Plus, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
@@ -115,6 +115,8 @@ export default function CustomerQuotePage() {
   const [products, setProducts] = useState([]);
   const [filaments, setFilaments] = useState([]);
   const [customer, setCustomer] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [customerWhatsapp, setCustomerWhatsapp] = useState('');
   const [validUntil, setValidUntil] = useState('');
   const [notes, setNotes] = useState('');
   const [items, setItems] = useState([newItem()]);
@@ -165,6 +167,8 @@ export default function CustomerQuotePage() {
         if (!active) return;
         if (draft) {
           setCustomer(draft.customer ?? '');
+          setCustomerEmail(draft.customerEmail ?? '');
+          setCustomerWhatsapp(draft.customerWhatsapp ?? '');
           setValidUntil(draft.validUntil ?? '');
           setNotes(draft.notes ?? '');
           setItems(Array.isArray(draft.items) && draft.items.length ? draft.items : [newItem()]);
@@ -184,12 +188,12 @@ export default function CustomerQuotePage() {
 
   useEffect(() => {
     if (!draftReady) return;
-    const draft = { customer, validUntil, notes, items, discountType, discountValue, savedAt: new Date().toISOString() };
+    const draft = { customer, customerEmail, customerWhatsapp, validUntil, notes, items, discountType, discountValue, savedAt: new Date().toISOString() };
     writeQuoteDraft(draft).catch(storageError => {
       console.error('Não foi possível salvar o rascunho do orçamento.', storageError);
       setError('O navegador não conseguiu salvar o rascunho. Verifique o espaço disponível nas configurações do site.');
     });
-  }, [draftReady, customer, validUntil, notes, items, discountType, discountValue]);
+  }, [draftReady, customer, customerEmail, customerWhatsapp, validUntil, notes, items, discountType, discountValue]);
 
   const suggestions = useMemo(() => items.map(item => ({
     id: item.id, result: calculatePrintPrice(item, filaments)
@@ -295,6 +299,28 @@ export default function CustomerQuotePage() {
     }
   }
 
+  async function handleSendEmail() {
+    if (!customerEmail.trim()) {
+      setError('Informe o e-mail do cliente antes de preparar a mensagem.');
+      return;
+    }
+    await handlePrint();
+    const subject = `Orçamento CAN GROUP${customer ? ` - ${customer}` : ''}`;
+    const body = `Olá${customer ? `, ${customer}` : ''}, tudo bem?\n\nEncaminho em anexo o orçamento preparado especialmente para você, com os detalhes dos produtos, valores e condições da proposta.\n\nAgradecemos pela oportunidade e ficamos à disposição para esclarecer qualquer dúvida ou realizar os ajustes necessários.\n\nSerá um prazer atender você!\n\nCAN GROUP\n\nAnexe o PDF baixado antes de enviar.`;
+    window.location.href = `mailto:${encodeURIComponent(customerEmail.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+
+  async function handleSendWhatsapp() {
+    const phone = customerWhatsapp.replace(/\\D/g, '');
+    if (!phone) {
+      setError('Informe o WhatsApp do cliente com DDD antes de preparar a mensagem.');
+      return;
+    }
+    await handlePrint();
+    const body = `Olá${customer ? `, ${customer}` : ''}, tudo bem?\n\nEncaminho em anexo o orçamento preparado especialmente para você, com os detalhes dos produtos, valores e condições da proposta.\n\nAgradecemos pela oportunidade e ficamos à disposição para esclarecer qualquer dúvida ou realizar os ajustes necessários.\n\nSerá um prazer atender você!\n\nCAN GROUP\n\nAnexe o PDF baixado antes de enviar.`;
+    window.location.href = `https://wa.me/${phone}?text=${encodeURIComponent(body)}`;
+  }
+
   function handleImage(itemId, file) {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
@@ -340,11 +366,13 @@ export default function CustomerQuotePage() {
           <div className="quote-form-grid">
             <label>Nome do cliente<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Nome ou empresa" /></label>
             <label>Validade da proposta<input type="date" value={validUntil} onChange={e => setValidUntil(e.target.value)} /></label>
+            <label>E-mail do cliente<input type="email" value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} placeholder="cliente@exemplo.com" /></label>
+            <label>WhatsApp do cliente<input type="tel" value={customerWhatsapp} onChange={e => setCustomerWhatsapp(e.target.value)} placeholder="DDD + número (ex.: 5513999999999)" /></label>
           </div>
         </section>
 
         <section className="quote-panel">
-          <div className="quote-section-title"><h2>Produtos e medidas</h2><button className="button button-outline" type="button" onClick={() => setItems(current => [...current, { ...newItem(), filamentId: filaments[0]?.id || '' }])}><Plus size={16} /> Adicionar item</button></div>
+          <div className="quote-section-title"><h2>Produtos e medidas</h2></div>
           {loading && <p>Carregando produtos do catálogo…</p>}
           {!loading && !products.length && <p className="quote-muted">Nenhum produto do catálogo foi carregado. Você pode incluir itens personalizados abaixo.</p>}
           {items.map((item, index) => {
@@ -402,7 +430,17 @@ export default function CustomerQuotePage() {
               {items.length > 1 && <button className="quote-remove" type="button" aria-label={`Remover item ${index + 1}`} onClick={() => setItems(current => current.filter(row => row.id !== item.id))}><Trash2 size={17} /></button>}
             </article>;
           })}
+          <div className="quote-add-item-row"><button className="button button-outline" type="button" onClick={() => setItems(current => [...current, { ...newItem(), filamentId: filaments[0]?.id || '' }])}><Plus size={16} /> Adicionar item</button></div>
           {error && <p className="quote-error" role="alert">{error}</p>}
+        </section>
+
+        <section className="quote-panel quote-send-panel">
+          <h2>Enviar orçamento</h2>
+          <p>O PDF será baixado e a mensagem será aberta no canal escolhido. Anexe o arquivo baixado antes de enviar.</p>
+          <div className="quote-send-actions">
+            <button className="button button-dark" type="button" onClick={handleSendWhatsapp} disabled={generatingPdf}><MessageCircle size={16} /> Enviar pelo WhatsApp</button>
+            <button className="button button-outline" type="button" onClick={handleSendEmail} disabled={generatingPdf}><Mail size={16} /> Enviar por e-mail</button>
+          </div>
         </section>
 
         <section className="quote-print-summary">
