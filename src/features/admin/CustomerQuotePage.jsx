@@ -25,7 +25,7 @@ const getPrintDetails = product => Array.isArray(product?.product_print_details)
   : product?.product_print_details || null;
 function calculatePrintPrice(item, filaments) {
   const filament = filaments.find(row => row.id === item.filamentId && row.active);
-  if (!filament || number(filament.spool_weight_g) <= 0) return null;
+  if (!filament || number(filament.spool_weight_g) <= 0 || item.grams === '' || item.hours === '' || item.minutes === '') return null;
   const grams = number(item.grams);
   const printHours = number(item.hours) + Math.min(59, number(item.minutes)) / 60;
   const material = grams * (1 + number(item.waste) / 100)
@@ -126,11 +126,9 @@ export default function CustomerQuotePage() {
     const details = getPrintDetails(product);
     setItems(current => current.map(item => item.id === itemId ? {
       ...item, productId, priceMode: 'suggested',
-      ...(details ? {
-        grams: details.filament_weight_g != null ? String(details.filament_weight_g) : item.grams,
-        hours: details.print_time_hours != null ? String(details.print_time_hours) : item.hours,
-        minutes: details.print_time_minutes != null ? String(details.print_time_minutes) : item.minutes
-      } : {})
+      grams: details?.filament_weight_g != null ? String(details.filament_weight_g) : details ? item.grams : '',
+      hours: details?.print_time_hours != null ? String(details.print_time_hours) : details ? item.hours : '',
+      minutes: details?.print_time_minutes != null ? String(details.print_time_minutes) : details ? item.minutes : ''
     } : item));
   }
   function useSuggestedPrice(itemId) {
@@ -175,7 +173,7 @@ export default function CustomerQuotePage() {
         </section>
 
         <section className="quote-panel">
-          <div className="quote-section-title"><h2>Produtos e medidas</h2><button className="button button-outline" type="button" onClick={() => setItems(current => [...current, newItem()])}><Plus size={16} /> Adicionar item</button></div>
+          <div className="quote-section-title"><h2>Produtos e medidas</h2><button className="button button-outline" type="button" onClick={() => setItems(current => [...current, { ...newItem(), filamentId: filaments[0]?.id || '' }])}><Plus size={16} /> Adicionar item</button></div>
           {loading && <p>Carregando produtos do catálogo…</p>}
           {!loading && !products.length && <p className="quote-muted">Nenhum produto do catálogo foi carregado. Você pode incluir itens personalizados abaixo.</p>}
           {items.map((item, index) => {
