@@ -7,15 +7,44 @@ import { formatCurrency } from '../../utils/formatCurrency.js';
 import { productMediaUrl } from '../../utils/productMediaUrl.js';
 import '../../styles/customer-quote.css';
 
+const defaultPrint = {
+  filamentId: '', grams: '35', hours: '2', minutes: '30', waste: '10',
+  power: '120', kwhPrice: '0.90', machineHour: '2.00',
+  laborMinutes: '10', laborHour: '20', extraCost: '0',
+  overhead: '10', paymentFee: '0', margin: '30'
+};
 const newItem = () => ({
   id: crypto.randomUUID(), source: 'catalog', productId: '', customName: '',
-  dimensionCm: '', specification: '', quantity: 1, unitPrice: '', image: ''
+  dimensionCm: '', specification: '', quantity: 1, unitPrice: '', image: '',
+  priceMode: 'suggested', ...defaultPrint
 });
 const money = (value) => formatCurrency(Number(value) || 0);
+const number = value => Math.max(0, Number(value) || 0);
+const getPrintDetails = product => Array.isArray(product?.product_print_details)
+  ? product.product_print_details[0] || null
+  : product?.product_print_details || null;
+function calculatePrintPrice(item, filaments) {
+  const filament = filaments.find(row => row.id === item.filamentId && row.active);
+  if (!filament || number(filament.spool_weight_g) <= 0) return null;
+  const grams = number(item.grams);
+  const printHours = number(item.hours) + Math.min(59, number(item.minutes)) / 60;
+  const material = grams * (1 + number(item.waste) / 100)
+    * (number(filament.spool_price) / number(filament.spool_weight_g));
+  const electricity = printHours * (number(item.power) / 1000) * number(item.kwhPrice);
+  const machine = printHours * number(item.machineHour);
+  const labor = number(item.laborMinutes) / 60 * number(item.laborHour);
+  const directCost = material + electricity + machine + labor + number(item.extraCost);
+  const cost = directCost * (1 + number(item.overhead) / 100);
+  const divisor = 1 - Math.min(80, number(item.margin)) / 100
+    - Math.min(30, number(item.paymentFee)) / 100;
+  if (divisor <= 0) return null;
+  return { cost, suggested: cost / divisor, material, electricity, machine, labor };
+}
 
 export default function CustomerQuotePage() {
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
+  const [filaments, setFilaments] = useState([]);
   const [customer, setCustomer] = useState('');
   const [validUntil, setValidUntil] = useState('');
   const [notes, setNotes] = useState('');
@@ -29,6 +58,12 @@ export default function CustomerQuotePage() {
     let active = true;
     async function loadProducts() {
       try {
+        const { data: filamentData, error: filamentError } = await supabase.from('filament_types')
+          .select('id, name, material, color, spool_weight_g, spool_price, active')
+          .eq('active', true).order('name');
+        if (filamentError) throw filamentError;
+        if (!active) return;
+        setFilaments(filamentData || []);
         const { data, error: queryError } = await supabase.from('products')
           .select('id, name, product_images(*)')
           .eq('published', true)
@@ -40,6 +75,8 @@ export default function CustomerQuotePage() {
           const image = images.find(media => media.cloudinary_url && media.cloudinary_resource_type !== 'video') || images.find(media => media.media_type !== 'video');
           return { ...product, image: productMediaUrl(image, 500) || '' };
         }));
+        setItems(current => current.map(item => item.filamentId || !filamentData?.length
+          ? item : { ...item, filamentId: filamentData[0].id }));
         setError('');
       } catch (loadError) {
         if (active) setError(`Falha ao carregar produtos do catálogo: ${loadError?.message || 'verifique a conexão e as permissões.'} Você ainda pode adicionar um item personalizado.`);
@@ -51,16 +88,54 @@ export default function CustomerQuotePage() {
     return () => { active = false; };
   }, []);
 
+  const suggestions = useMemo(() => items.map(item => ({
+    id: item.id, result: calculatePrintPrice(item, filaments)
+  })), [items, filaments]);
+  useEffect(() => {
+    setItems(current => {
+      let changed = false;
+      const next = current.map(item => {
+        const suggestion = suggestions.find(row => row.id === item.id)?.result?.suggested;
+        if (item.priceMode !== 'manual' && suggestion > 0
+          && Math.abs((Number(item.unitPrice) || 0) - suggestion) > 0.005) {
+          changed = true;
+          return { ...item, unitPrice: suggestion.toFixed(2) };
+        }
+        return item;
+      });
+      return changed ? next : current;
+    });
+  }, [suggestions]);
   const subtotal = useMemo(() => items.reduce((sum, item) => sum + (Number(item.unitPrice) || 0) * (Number(item.quantity) || 0), 0), [items]);
   const rawDiscount = Number(discountValue) || 0;
   const discount = Math.min(subtotal, Math.max(0, discountType === 'percent' ? subtotal * Math.min(100, rawDiscount) / 100 : rawDiscount));
   const total = Math.max(0, subtotal - discount);
 
   function updateItem(id, key, value) {
-    setItems(current => current.map(item => item.id === id ? { ...item, [key]: value } : item));
+    setItems(current => current.map(item => item.id === id ? {
+      ...item, [key]: value,
+      ...(key === 'unitPrice' ? { priceMode: 'manual' } : {})
+    } : item));
   }
   function setSource(itemId, source) {
-    setItems(current => current.map(item => item.id === itemId ? { ...item, source, productId: '', customName: '', image: '' } : item));
+    setItems(current => current.map(item => item.id === itemId ? {
+      ...newItem(), id: item.id, source, filamentId: item.filamentId || filaments[0]?.id || ''
+    } : item));
+  }
+  function applyProduct(itemId, productId) {
+    const product = products.find(row => row.id === productId);
+    const details = getPrintDetails(product);
+    setItems(current => current.map(item => item.id === itemId ? {
+      ...item, productId, priceMode: 'suggested',
+      ...(details ? {
+        grams: details.filament_weight_g != null ? String(details.filament_weight_g) : item.grams,
+        hours: details.print_time_hours != null ? String(details.print_time_hours) : item.hours,
+        minutes: details.print_time_minutes != null ? String(details.print_time_minutes) : item.minutes
+      } : {})
+    } : item));
+  }
+  function useSuggestedPrice(itemId) {
+    setItems(current => current.map(item => item.id === itemId ? { ...item, priceMode: 'suggested' } : item));
   }
   function handleImage(itemId, file) {
     if (!file) return;
@@ -111,13 +186,39 @@ export default function CustomerQuotePage() {
               {image ? <img className="quote-item-image" src={image} alt={item.source === 'custom' ? item.customName || 'Imagem do item personalizado' : product?.name || 'Imagem do produto'} /> : <div className="quote-item-image quote-image-placeholder"><ImagePlus size={22} /><span>CAN</span></div>}
               <div className="quote-item-fields">
                 <label className="quote-source-field">Tipo de item<select value={item.source} onChange={e => setSource(item.id, e.target.value)}><option value="catalog">Produto do catálogo</option><option value="custom">Item personalizado (fora do catálogo)</option></select></label>
-                {item.source === 'catalog' ? <label className="quote-product-field">Produto<select value={item.productId} onChange={e => updateItem(item.id, 'productId', e.target.value)}><option value="">Selecione do catálogo</option>{products.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></label> : <label className="quote-product-field">Nome do item personalizado<input value={item.customName} onChange={e => updateItem(item.id, 'customName', e.target.value)} placeholder="Ex.: peça sob medida" /></label>}
+                {item.source === 'catalog' ? <label className="quote-product-field">Produto<select value={item.productId} onChange={e => applyProduct(item.id, e.target.value)}><option value="">Selecione do catálogo</option>{products.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></label> : <label className="quote-product-field">Nome do item personalizado<input value={item.customName} onChange={e => updateItem(item.id, 'customName', e.target.value)} placeholder="Ex.: peça sob medida" /></label>}
                 <label>Medida (cm)<input type="number" min="0.1" step="0.1" value={item.dimensionCm} onChange={e => updateItem(item.id, 'dimensionCm', e.target.value)} placeholder="Ex.: 10" /></label>
                 <label>Quantidade<input type="number" min="1" step="1" value={item.quantity} onChange={e => updateItem(item.id, 'quantity', e.target.value)} /></label>
-                <label>Preço unitário (R$)<input type="number" min="0" step="0.01" value={item.unitPrice} onChange={e => updateItem(item.id, 'unitPrice', e.target.value)} placeholder="0,00" /></label>
+                <label>Preço unitário (R$)<input type="number" min="0" step="0.01" value={item.unitPrice} onChange={e => updateItem(item.id, 'unitPrice', e.target.value)} placeholder="0,00" />
+                  {item.priceMode === 'manual' && <small>Preço editado manualmente · <button type="button" className="quote-inline-action" onClick={() => useSuggestedPrice(item.id)}>Usar preço calculado</button></small>}
+                </label>
                 <label className="quote-spec-field">Especificações<input value={item.specification} onChange={e => updateItem(item.id, 'specification', e.target.value)} placeholder="Ex.: altura, largura, cor, material, acabamento..." /></label>
                 {item.source === 'custom' && <label className="quote-image-upload"><span>Imagem do item (até 5 MB)</span><input type="file" accept="image/*" onChange={e => handleImage(item.id, e.target.files?.[0])} /></label>}
                 <div className="quote-line-total"><span>Subtotal</span><strong>{money((Number(item.unitPrice) || 0) * (Number(item.quantity) || 0))}</strong></div>
+                <div className="quote-print-calculator">
+                  <div className="quote-print-heading"><strong>Cálculo de custo 3D</strong><span>{item.priceMode === 'manual' ? 'Preço manual' : 'Preço automático'}</span></div>
+                  <label>Filamento<select value={item.filamentId} onChange={e => updateItem(item.id, 'filamentId', e.target.value)}><option value="">Selecione o filamento</option>{filaments.map(row => <option key={row.id} value={row.id}>{row.name} · {row.material}{row.color ? ' · ' + row.color : ''}</option>)}</select></label>
+                  <div className="quote-print-grid">
+                    <label>Consumo (g)<input type="number" min="0" step="0.01" value={item.grams} onChange={e => updateItem(item.id, 'grams', e.target.value)} /></label>
+                    <label>Horas<input type="number" min="0" step="1" value={item.hours} onChange={e => updateItem(item.id, 'hours', e.target.value)} /></label>
+                    <label>Minutos<input type="number" min="0" max="59" step="1" value={item.minutes} onChange={e => updateItem(item.id, 'minutes', e.target.value)} /></label>
+                    <label>Desperdício (%)<input type="number" min="0" step="1" value={item.waste} onChange={e => updateItem(item.id, 'waste', e.target.value)} /></label>
+                    <label>Potência (W)<input type="number" min="0" step="1" value={item.power} onChange={e => updateItem(item.id, 'power', e.target.value)} /></label>
+                    <label>Energia (R$/kWh)<input type="number" min="0" step="0.01" value={item.kwhPrice} onChange={e => updateItem(item.id, 'kwhPrice', e.target.value)} /></label>
+                    <label>Máquina (R$/h)<input type="number" min="0" step="0.01" value={item.machineHour} onChange={e => updateItem(item.id, 'machineHour', e.target.value)} /></label>
+                    <label>Mão de obra (min)<input type="number" min="0" step="1" value={item.laborMinutes} onChange={e => updateItem(item.id, 'laborMinutes', e.target.value)} /></label>
+                    <label>Mão de obra (R$/h)<input type="number" min="0" step="0.01" value={item.laborHour} onChange={e => updateItem(item.id, 'laborHour', e.target.value)} /></label>
+                    <label>Extras (R$)<input type="number" min="0" step="0.01" value={item.extraCost} onChange={e => updateItem(item.id, 'extraCost', e.target.value)} /></label>
+                    <label>Custos indiretos (%)<input type="number" min="0" step="1" value={item.overhead} onChange={e => updateItem(item.id, 'overhead', e.target.value)} /></label>
+                    <label>Taxa pagamento (%)<input type="number" min="0" max="30" step="0.1" value={item.paymentFee} onChange={e => updateItem(item.id, 'paymentFee', e.target.value)} /></label>
+                    <label>Margem de lucro (%)<input type="number" min="0" max="80" step="1" value={item.margin} onChange={e => updateItem(item.id, 'margin', e.target.value)} /></label>
+                  </div>
+                  {(() => {
+                    const result = suggestions.find(row => row.id === item.id)?.result;
+                    return result ? <div className="quote-calculated-cost"><span>Custo estimado por unidade</span><strong>{money(result.cost)}</strong><span>Preço recomendado por unidade</span><strong>{money(result.suggested)}</strong></div>
+                      : <p className="quote-muted">Selecione um filamento ativo para calcular o preço recomendado. Os valores do fatiador podem ser ajustados para cada medida.</p>;
+                  })()}
+                </div>
               </div>
               {items.length > 1 && <button className="quote-remove" type="button" aria-label={`Remover item ${index + 1}`} onClick={() => setItems(current => current.filter(row => row.id !== item.id))}><Trash2 size={17} /></button>}
             </article>;
