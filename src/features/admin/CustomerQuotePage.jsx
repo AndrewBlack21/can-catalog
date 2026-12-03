@@ -277,7 +277,7 @@ export default function CustomerQuotePage() {
       />
     );
     const blob = await pdf(document).toBlob();
-    const safeCustomer = (customer || 'cliente').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+    const safeCustomer = (customer || 'cliente').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
     return {
       blob,
       fileName: 'CAN-GROUP-orcamento-' + (safeCustomer || 'cliente') + '.pdf'
@@ -313,13 +313,13 @@ export default function CustomerQuotePage() {
   }
 
   function getQuoteMessage() {
-    return `Olá${customer ? `, ${customer}` : ''}, tudo bem?\\n\\nEncaminho em anexo o orçamento preparado especialmente para você, com os detalhes dos produtos, valores e condições da proposta.\\n\\nAgradecemos pela oportunidade e ficamos à disposição para esclarecer qualquer dúvida ou realizar os ajustes necessários.\\n\\nSerá um prazer atender você!\\n\\nCAN GROUP`;
+    return `Olá${customer ? `, ${customer}` : ''}, tudo bem?\n\nEncaminho em anexo o orçamento preparado especialmente para você, com os detalhes dos produtos, valores e condições da proposta.\n\nAgradecemos pela oportunidade e ficamos à disposição para esclarecer qualquer dúvida ou realizar os ajustes necessários.\n\nSerá um prazer atender você!\n\nCAN GROUP`;
   }
 
   async function shareQuote(channel) {
     if (generatingPdf) return;
     const email = customerEmail.trim();
-    const phone = customerWhatsapp.replace(/\\D/g, '');
+    const phone = customerWhatsapp.replace(/\D/g, '');
     if (channel === 'email' && !email) {
       setError('Informe o e-mail do cliente antes de preparar a mensagem.');
       return;
@@ -351,7 +351,7 @@ export default function CustomerQuotePage() {
       }
 
       downloadQuotePdf(blob, fileName);
-      const fallbackMessage = `${getQuoteMessage()}\\n\\nO PDF do orçamento foi baixado no seu dispositivo. Por favor, anexe o arquivo baixado antes de enviar.`;
+      const fallbackMessage = `${getQuoteMessage()}\n\nO PDF do orçamento foi baixado no seu dispositivo. Por favor, anexe o arquivo baixado antes de enviar.`;
       if (channel === 'email') {
         const subject = `Orçamento CAN GROUP${customer ? ` - ${customer}` : ''}`;
         window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(fallbackMessage)}`;
