@@ -18,16 +18,63 @@ const newItem = () => ({
   dimensionCm: '', specification: '', quantity: 1, unitPrice: '', image: '',
   priceMode: 'suggested', ...defaultPrint
 });
-const QUOTE_DRAFT_KEY = 'can-catalog:customer-quote:draft:v1';
-function readQuoteDraft() {
-  try {
-    const raw = sessionStorage.getItem(QUOTE_DRAFT_KEY);
-    if (!raw) return null;
-    const draft = JSON.parse(raw);
-    return draft && typeof draft === 'object' ? draft : null;
-  } catch {
-    return null;
-  }
+const QUOTE_DRAFT_DB = 'can-catalog-local';
+const QUOTE_DRAFT_STORE = 'drafts';
+const QUOTE_DRAFT_KEY = 'customer-quote-v1';
+
+function openQuoteDraftDb() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) {
+      reject(new Error('Este navegador não oferece suporte ao armazenamento local persistente.'));
+      return;
+    }
+    const request = indexedDB.open(QUOTE_DRAFT_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(QUOTE_DRAFT_STORE)) {
+        db.createObjectStore(QUOTE_DRAFT_STORE);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Falha ao abrir o armazenamento local.'));
+  });
+}
+
+async function readQuoteDraft() {
+  const db = await openQuoteDraftDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(QUOTE_DRAFT_STORE, 'readonly');
+    const request = transaction.objectStore(QUOTE_DRAFT_STORE).get(QUOTE_DRAFT_KEY);
+    request.onsuccess = () => {
+      db.close();
+      const draft = request.result;
+      resolve(draft && typeof draft === 'object' ? draft : null);
+    };
+    request.onerror = () => {
+      db.close();
+      reject(request.error || new Error('Falha ao recuperar o rascunho.'));
+    };
+  });
+}
+
+async function writeQuoteDraft(draft) {
+  const db = await openQuoteDraftDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(QUOTE_DRAFT_STORE, 'readwrite');
+    transaction.objectStore(QUOTE_DRAFT_STORE).put(draft, QUOTE_DRAFT_KEY);
+    transaction.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    transaction.onerror = () => {
+      db.close();
+      reject(transaction.error || new Error('Falha ao salvar o rascunho.'));
+    };
+    transaction.onabort = () => {
+      db.close();
+      reject(transaction.error || new Error('O navegador interrompeu o salvamento.'));
+    };
+  });
 }
 const money = (value) => formatCurrency(Number(value) || 0);
 const number = value => Math.max(0, Number(value) || 0);
@@ -54,15 +101,15 @@ function calculatePrintPrice(item, filaments) {
 
 export default function CustomerQuotePage() {
   const navigate = useNavigate();
-  const [savedDraft] = useState(readQuoteDraft);
   const [products, setProducts] = useState([]);
   const [filaments, setFilaments] = useState([]);
-  const [customer, setCustomer] = useState(savedDraft?.customer ?? '');
-  const [validUntil, setValidUntil] = useState(savedDraft?.validUntil ?? '');
-  const [notes, setNotes] = useState(savedDraft?.notes ?? '');
-  const [items, setItems] = useState(Array.isArray(savedDraft?.items) && savedDraft.items.length ? savedDraft.items : [newItem()]);
-  const [discountType, setDiscountType] = useState(savedDraft?.discountType === 'fixed' ? 'fixed' : 'percent');
-  const [discountValue, setDiscountValue] = useState(savedDraft?.discountValue ?? '');
+  const [customer, setCustomer] = useState('');
+  const [validUntil, setValidUntil] = useState('');
+  const [notes, setNotes] = useState('');
+  const [items, setItems] = useState([newItem()]);
+  const [discountType, setDiscountType] = useState('percent');
+  const [discountValue, setDiscountValue] = useState('');
+  const [draftReady, setDraftReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -100,22 +147,37 @@ export default function CustomerQuotePage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    readQuoteDraft()
+      .then(draft => {
+        if (!active) return;
+        if (draft) {
+          setCustomer(draft.customer ?? '');
+          setValidUntil(draft.validUntil ?? '');
+          setNotes(draft.notes ?? '');
+          setItems(Array.isArray(draft.items) && draft.items.length ? draft.items : [newItem()]);
+          setDiscountType(draft.discountType === 'fixed' ? 'fixed' : 'percent');
+          setDiscountValue(draft.discountValue ?? '');
+        }
+      })
+      .catch(storageError => {
+        console.error('Não foi possível recuperar o rascunho salvo do orçamento.', storageError);
+        if (active) setError('Não foi possível recuperar o rascunho salvo neste navegador.');
+      })
+      .finally(() => {
+        if (active) setDraftReady(true);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady) return;
     const draft = { customer, validUntil, notes, items, discountType, discountValue, savedAt: new Date().toISOString() };
-    try {
-      sessionStorage.setItem(QUOTE_DRAFT_KEY, JSON.stringify(draft));
-    } catch (storageError) {
-      // Imagens locais podem exceder a cota do sessionStorage; preserva os demais campos.
-      try {
-        const compactDraft = {
-          ...draft,
-          items: items.map(({ image, ...item }) => item)
-        };
-        sessionStorage.setItem(QUOTE_DRAFT_KEY, JSON.stringify(compactDraft));
-      } catch (fallbackError) {
-        console.warn('Não foi possível salvar o rascunho do orçamento nesta sessão.', fallbackError || storageError);
-      }
-    }
-  }, [customer, validUntil, notes, items, discountType, discountValue]);
+    writeQuoteDraft(draft).catch(storageError => {
+      console.error('Não foi possível salvar o rascunho do orçamento.', storageError);
+      setError('O navegador não conseguiu salvar o rascunho. Verifique o espaço disponível nas configurações do site.');
+    });
+  }, [draftReady, customer, validUntil, notes, items, discountType, discountValue]);
 
   const suggestions = useMemo(() => items.map(item => ({
     id: item.id, result: calculatePrintPrice(item, filaments)
