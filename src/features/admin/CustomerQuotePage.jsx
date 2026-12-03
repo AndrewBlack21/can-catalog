@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ImagePlus, Plus, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, FileDown, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
@@ -123,6 +123,7 @@ export default function CustomerQuotePage() {
   const [draftReady, setDraftReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [generatingPdf, setGeneratingPdf] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -240,19 +241,58 @@ export default function CustomerQuotePage() {
     setItems(current => current.map(item => item.id === itemId ? { ...item, priceMode: 'suggested' } : item));
   }
   async function handlePrint() {
-    const images = [...document.querySelectorAll('.quote-item img.quote-item-image')];
-    await Promise.all(images.map(image => (
-      image.complete
-        ? Promise.resolve()
-        : new Promise(resolve => {
-          image.addEventListener('load', resolve, { once: true });
-          image.addEventListener('error', resolve, { once: true });
-        })
-    )));
-    await Promise.all(images.map(image => (
-      typeof image.decode === 'function' ? image.decode().catch(() => {}) : Promise.resolve()
-    )));
-    window.print();
+    if (generatingPdf) return;
+    setGeneratingPdf(true);
+    setError('');
+    try {
+      // Carrega o gerador apenas quando o usuário solicita o documento.
+      const [{ pdf }, { default: CustomerQuotePDF }] = await Promise.all([
+        import('@react-pdf/renderer'),
+        import('./pdf/CustomerQuotePDF.jsx')
+      ]);
+      const pdfItems = items.map(item => {
+        const product = products.find(row => row.id === item.productId);
+        let productImage = product?.image || '';
+        if (productImage.includes('/upload/')) {
+          productImage = productImage.replace('/upload/f_auto,', '/upload/f_jpg,');
+        }
+        return {
+          ...item,
+          productName: product?.name || '',
+          productImage: item.source === 'catalog' ? productImage : ''
+        };
+      });
+      const discountLabel = 'Desconto à vista (' + (discountType === 'percent' ? rawDiscount + '%' : 'valor fixo') + ')';
+      const document = (
+        <CustomerQuotePDF
+          customer={customer}
+          validity={formattedValidity}
+          issueDate={issueDate}
+          items={pdfItems}
+          notes={notes}
+          subtotal={subtotal}
+          discount={discount}
+          discountLabel={discountLabel}
+          total={total}
+          money={money}
+        />
+      );
+      const blob = await pdf(document).toBlob();
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      const safeCustomer = (customer || 'cliente').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+      link.href = url;
+      link.download = 'CAN-GROUP-orcamento-' + (safeCustomer || 'cliente') + '.pdf';
+      window.document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (pdfError) {
+      console.error('Falha ao gerar PDF do orçamento.', pdfError);
+      setError('Não foi possível gerar o PDF. Verifique as imagens dos produtos e tente novamente.');
+    } finally {
+      setGeneratingPdf(false);
+    }
   }
 
   function handleImage(itemId, file) {
@@ -277,7 +317,7 @@ export default function CustomerQuotePage() {
       <main className="customer-quote-shell">
         <div className="quote-toolbar">
           <button className="button button-outline" type="button" onClick={() => navigate('/adm/painel')}><ArrowLeft size={16} /> Voltar ao painel</button>
-          <button className="button button-dark" type="button" onClick={handlePrint}><Printer size={16} /> Imprimir / Salvar PDF</button>
+          <button className="button button-dark" type="button" onClick={handlePrint} disabled={generatingPdf}><FileDown size={16} /> {generatingPdf ? "Gerando PDF…" : "Baixar PDF"}</button>
         </div>
         <header className="quote-print-brand">
           <div className="quote-brand-mark" aria-hidden="true"><span>Ｃ</span><span>Ａ</span><span>Ｎ</span></div>
