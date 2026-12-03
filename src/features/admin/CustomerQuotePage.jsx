@@ -42,19 +42,30 @@ function openQuoteDraftDb() {
 
 async function readQuoteDraft() {
   const db = await openQuoteDraftDb();
-  return new Promise((resolve, reject) => {
+  const saved = await new Promise((resolve, reject) => {
     const transaction = db.transaction(QUOTE_DRAFT_STORE, 'readonly');
     const request = transaction.objectStore(QUOTE_DRAFT_STORE).get(QUOTE_DRAFT_KEY);
-    request.onsuccess = () => {
-      db.close();
-      const draft = request.result;
-      resolve(draft && typeof draft === 'object' ? draft : null);
-    };
-    request.onerror = () => {
-      db.close();
-      reject(request.error || new Error('Falha ao recuperar o rascunho.'));
-    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Falha ao recuperar o rascunho.'));
+    transaction.oncomplete = () => db.close();
+    transaction.onerror = () => db.close();
   });
+  if (saved && typeof saved === 'object') return saved;
+
+  // Migra automaticamente o rascunho antigo da sessão para o armazenamento persistente.
+  try {
+    const legacy = sessionStorage.getItem('can-catalog:customer-quote:draft:v1');
+    if (legacy) {
+      const draft = JSON.parse(legacy);
+      if (draft && typeof draft === 'object') {
+        await writeQuoteDraft(draft);
+        return draft;
+      }
+    }
+  } catch (migrationError) {
+    console.warn('Não foi possível migrar o rascunho antigo do orçamento.', migrationError);
+  }
+  return null;
 }
 
 async function writeQuoteDraft(draft) {
