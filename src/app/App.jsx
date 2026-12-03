@@ -8,6 +8,7 @@ const ProductPage = lazy(() => import('../features/catalog/ProductPage.jsx'));
 const LoginPage = lazy(() => import('../features/admin/LoginPage.jsx'));
 const DashboardPage = lazy(() => import('../features/admin/DashboardPage.jsx'));
 const PrintCostPage = lazy(() => import('../features/admin/PrintCostPage.jsx'));
+const CustomerQuotePage = lazy(() => import('../features/admin/CustomerQuotePage.jsx'));
 const SalesPage = lazy(() => import('../features/admin/SalesPage.jsx'));
 const ExpensesPage = lazy(() => import('../features/admin/ExpensesPage.jsx'));
 const InfinitePayPage = lazy(() => import('../features/admin/InfinitePayPage.jsx'));
@@ -51,6 +52,7 @@ export default function App() {
             <Route element={<RequireAdmin />}>
               <Route path="/adm/painel" element={<DashboardPage />} />
               <Route path="/adm/orcamento-3d" element={<PrintCostPage />} />
+              <Route path="/adm/orcamentos" element={<CustomerQuotePage />} />
               <Route path="/adm/vendas" element={<SalesPage />} />
               <Route path="/adm/gastos" element={<ExpensesPage />} />
               <Route path="/adm/infinitepay" element={<InfinitePayPage />} />
