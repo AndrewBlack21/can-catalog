@@ -139,6 +139,8 @@ export default function CustomerQuotePage() {
   const rawDiscount = Number(discountValue) || 0;
   const discount = Math.min(subtotal, Math.max(0, discountType === 'percent' ? subtotal * Math.min(100, rawDiscount) / 100 : rawDiscount));
   const total = Math.max(0, subtotal - discount);
+  const issueDate = new Intl.DateTimeFormat('pt-BR').format(new Date());
+  const formattedValidity = validUntil ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(`${validUntil}T00:00:00Z`)) : 'Não informada';
 
   function updateItem(id, key, value) {
     setItems(current => current.map(item => item.id === id ? {
@@ -204,11 +206,21 @@ export default function CustomerQuotePage() {
           <button className="button button-outline" type="button" onClick={() => navigate('/adm/painel')}><ArrowLeft size={16} /> Voltar ao painel</button>
           <button className="button button-dark" type="button" onClick={handlePrint}><Printer size={16} /> Imprimir / Salvar PDF</button>
         </div>
+        <header className="quote-print-brand">
+          <div className="quote-brand-mark" aria-hidden="true"><span>Ｃ</span><span>Ａ</span><span>Ｎ</span></div>
+          <div className="quote-brand-name"><strong>CAN GROUP</strong><small>IMPRESSÃO 3D · PERSONALIZADOS</small></div>
+          <div className="quote-brand-meta"><strong>PROPOSTA COMERCIAL</strong><span>Emitida em {issueDate}</span></div>
+        </header>
         <header className="quote-heading">
           <span className="eyebrow">CAN GROUP · PROPOSTA COMERCIAL</span>
           <h1>Orçamento de produtos</h1>
           <p>Monte uma proposta personalizada com medidas, especificações e valores.</p>
         </header>
+
+        <section className="quote-print-customer">
+          <div><span>CLIENTE</span><strong>{customer || 'Cliente não informado'}</strong></div>
+          <div><span>VALIDADE DA PROPOSTA</span><strong>{formattedValidity}</strong></div>
+        </section>
 
         <section className="quote-panel quote-customer">
           <h2>Dados do cliente</h2>
@@ -225,7 +237,18 @@ export default function CustomerQuotePage() {
           {items.map((item, index) => {
             const product = products.find(p => p.id === item.productId);
             const image = item.source === 'custom' ? item.image : product?.image;
+            const itemName = item.source === 'custom' ? (item.customName || 'Item personalizado') : (product?.name || 'Produto do catálogo');
+            const itemSubtotal = (Number(item.unitPrice) || 0) * (Number(item.quantity) || 0);
             return <article className="quote-item" key={item.id}>
+              <div className="quote-print-row">
+                <span className="quote-print-index">{String(index + 1).padStart(2, '0')}</span>
+                {image ? <img className="quote-print-item-image" src={image} alt={itemName} /> : <div className="quote-print-item-image quote-print-no-image">CAN</div>}
+                <div className="quote-print-item-description"><strong>{itemName}</strong><div><span className={`quote-print-tag ${item.source === 'custom' ? 'is-custom' : ''}`}>{item.source === 'custom' ? 'PERSONALIZADO' : 'CATÁLOGO'}</span><span>{item.specification || (item.dimensionCm ? `Altura ${item.dimensionCm} cm` : 'Produto personalizado')}</span></div></div>
+                <span className="quote-print-measure">{item.dimensionCm ? `${item.dimensionCm} cm` : '—'}</span>
+                <span className="quote-print-quantity">{item.quantity || 0}</span>
+                <span className="quote-print-unit">{money(item.unitPrice)}</span>
+                <strong className="quote-print-subtotal">{money(itemSubtotal)}</strong>
+              </div>
               {image ? <img className="quote-item-image" src={image} alt={item.source === 'custom' ? item.customName || 'Imagem do item personalizado' : product?.name || 'Imagem do produto'} /> : <div className="quote-item-image quote-image-placeholder"><ImagePlus size={22} /><span>CAN</span></div>}
               <div className="quote-item-fields">
                 <label className="quote-source-field">Tipo de item<select value={item.source} onChange={e => setSource(item.id, e.target.value)}><option value="catalog">Produto do catálogo</option><option value="custom">Item personalizado (fora do catálogo)</option></select></label>
@@ -267,6 +290,11 @@ export default function CustomerQuotePage() {
             </article>;
           })}
           {error && <p className="quote-error" role="alert">{error}</p>}
+        </section>
+
+        <section className="quote-print-summary">
+          <div className="quote-print-notes"><span>OBSERVAÇÕES</span><p>{notes || 'Prazo de produção, entrega e demais condições a combinar.'}</p></div>
+          <div className="quote-print-financials"><div><span>Subtotal</span><strong>{money(subtotal)}</strong></div>{discount > 0 && <div><span>Desconto à vista ({discountType === 'percent' ? `${rawDiscount}%` : 'valor fixo'})</span><strong>− {money(discount)}</strong></div>}<div className="quote-print-grand-total"><span><strong>TOTAL À VISTA</strong><small>Pagamento com desconto aplicado</small></span><strong>{money(total)}</strong></div></div>
         </section>
 
         <section className="quote-panel quote-summary">
