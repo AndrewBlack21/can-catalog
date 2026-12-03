@@ -23,7 +23,8 @@
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-easy-crop": "^6.2.5",
-    "react-router-dom": "^7.9.4"
+    "react-router-dom": "^7.9.4",
+    "@react-pdf/renderer": "^4.9.2"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
