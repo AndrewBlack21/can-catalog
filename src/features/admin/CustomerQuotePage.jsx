@@ -126,9 +126,9 @@ export default function CustomerQuotePage() {
     const details = getPrintDetails(product);
     setItems(current => current.map(item => item.id === itemId ? {
       ...item, productId, priceMode: 'suggested',
-      grams: details?.filament_weight_g != null ? String(details.filament_weight_g) : details ? item.grams : '',
-      hours: details?.print_time_hours != null ? String(details.print_time_hours) : details ? item.hours : '',
-      minutes: details?.print_time_minutes != null ? String(details.print_time_minutes) : details ? item.minutes : ''
+      grams: details?.filament_weight_g != null ? String(details.filament_weight_g) : '',
+      hours: details?.print_time_hours != null ? String(details.print_time_hours) : '',
+      minutes: details?.print_time_minutes != null ? String(details.print_time_minutes) : ''
     } : item));
   }
   function useSuggestedPrice(itemId) {
@@ -213,7 +213,7 @@ export default function CustomerQuotePage() {
                   {(() => {
                     const result = suggestions.find(row => row.id === item.id)?.result;
                     return result ? <div className="quote-calculated-cost"><span>Custo estimado por unidade</span><strong>{money(result.cost)}</strong><span>Preço recomendado por unidade</span><strong>{money(result.suggested)}</strong></div>
-                      : <p className="quote-muted">Selecione um filamento ativo para calcular o preço recomendado. Os valores do fatiador podem ser ajustados para cada medida.</p>;
+                      : <p className="quote-muted">{!item.filamentId ? 'Selecione um filamento ativo para calcular o preço recomendado.' : item.grams === '' || item.hours === '' || item.minutes === '' ? 'Informe gramas e tempo do fatiador para esta variação. O sistema não estima esses valores pela medida em centímetros.' : 'Revise a margem e a taxa de pagamento para obter um preço recomendado válido.'} Os valores podem ser ajustados para cada medida.</p>;
                   })()}
                 </div>
               </div>
