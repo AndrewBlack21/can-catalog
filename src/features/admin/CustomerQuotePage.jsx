@@ -18,6 +18,17 @@ const newItem = () => ({
   dimensionCm: '', specification: '', quantity: 1, unitPrice: '', image: '',
   priceMode: 'suggested', ...defaultPrint
 });
+const QUOTE_DRAFT_KEY = 'can-catalog:customer-quote:draft:v1';
+function readQuoteDraft() {
+  try {
+    const raw = sessionStorage.getItem(QUOTE_DRAFT_KEY);
+    if (!raw) return null;
+    const draft = JSON.parse(raw);
+    return draft && typeof draft === 'object' ? draft : null;
+  } catch {
+    return null;
+  }
+}
 const money = (value) => formatCurrency(Number(value) || 0);
 const number = value => Math.max(0, Number(value) || 0);
 const getPrintDetails = product => Array.isArray(product?.product_print_details)
@@ -43,14 +54,15 @@ function calculatePrintPrice(item, filaments) {
 
 export default function CustomerQuotePage() {
   const navigate = useNavigate();
+  const [savedDraft] = useState(readQuoteDraft);
   const [products, setProducts] = useState([]);
   const [filaments, setFilaments] = useState([]);
-  const [customer, setCustomer] = useState('');
-  const [validUntil, setValidUntil] = useState('');
-  const [notes, setNotes] = useState('');
-  const [items, setItems] = useState([newItem()]);
-  const [discountType, setDiscountType] = useState('percent');
-  const [discountValue, setDiscountValue] = useState('');
+  const [customer, setCustomer] = useState(savedDraft?.customer ?? '');
+  const [validUntil, setValidUntil] = useState(savedDraft?.validUntil ?? '');
+  const [notes, setNotes] = useState(savedDraft?.notes ?? '');
+  const [items, setItems] = useState(Array.isArray(savedDraft?.items) && savedDraft.items.length ? savedDraft.items : [newItem()]);
+  const [discountType, setDiscountType] = useState(savedDraft?.discountType === 'fixed' ? 'fixed' : 'percent');
+  const [discountValue, setDiscountValue] = useState(savedDraft?.discountValue ?? '');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -86,6 +98,15 @@ export default function CustomerQuotePage() {
     void loadProducts();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    const draft = { customer, validUntil, notes, items, discountType, discountValue, savedAt: new Date().toISOString() };
+    try {
+      sessionStorage.setItem(QUOTE_DRAFT_KEY, JSON.stringify(draft));
+    } catch (storageError) {
+      console.warn('Não foi possível salvar o rascunho do orçamento nesta sessão.', storageError);
+    }
+  }, [customer, validUntil, notes, items, discountType, discountValue]);
 
   const suggestions = useMemo(() => items.map(item => ({
     id: item.id, result: calculatePrintPrice(item, filaments)
