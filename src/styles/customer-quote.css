@@ -64,3 +64,9 @@
   .quote-print-footer strong{font-size:7px;color:#294537!important;letter-spacing:.2em}
   .quote-print-footer span{font-size:7px}
 }
+
+@media print{
+  .customer-quote-shell>.quote-panel:not(.quote-customer):not(.quote-summary){display:block!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
+  .quote-section-title button{display:none!important}
+  .quote-section-title{margin:0 0 10px!important}
+}
