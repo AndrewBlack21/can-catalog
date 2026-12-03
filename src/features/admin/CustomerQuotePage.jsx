@@ -104,7 +104,16 @@ export default function CustomerQuotePage() {
     try {
       sessionStorage.setItem(QUOTE_DRAFT_KEY, JSON.stringify(draft));
     } catch (storageError) {
-      console.warn('Não foi possível salvar o rascunho do orçamento nesta sessão.', storageError);
+      // Imagens locais podem exceder a cota do sessionStorage; preserva os demais campos.
+      try {
+        const compactDraft = {
+          ...draft,
+          items: items.map(({ image, ...item }) => item)
+        };
+        sessionStorage.setItem(QUOTE_DRAFT_KEY, JSON.stringify(compactDraft));
+      } catch (fallbackError) {
+        console.warn('Não foi possível salvar o rascunho do orçamento nesta sessão.', fallbackError || storageError);
+      }
     }
   }, [customer, validUntil, notes, items, discountType, discountValue]);
 
