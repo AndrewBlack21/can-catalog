@@ -120,11 +120,11 @@ export default function ResultadoPage() {
     setBusy(false);
   }
 
-  async function updateSaleCost(sale, field, value) {
-    const amount = Number(value);
-    if (!Number.isFinite(amount) || amount < 0) { setError('Informe um valor válido.'); return; }
+  async function updateSaleCost(sale, feeValue, shippingValue) {
+    const fee = Number(feeValue), shipping = Number(shippingValue);
+    if (!Number.isFinite(fee) || fee < 0 || !Number.isFinite(shipping) || shipping < 0) { setError('Informe valores válidos.'); return; }
     setBusy(true); setError(''); setNotice('');
-    const { error: updateError } = await supabase.from('sales').update({ [field]: amount }).eq('id', sale.id);
+    const { error: updateError } = await supabase.from('sales').update({ fee_amount: fee, shipping_cost: shipping }).eq('id', sale.id);
     if (updateError) setError('Não foi possível atualizar a venda: ' + updateError.message);
     else { await loadData(); setNotice('Taxa/frete atualizado para esta venda.'); }
     setBusy(false);
@@ -137,12 +137,13 @@ export default function ResultadoPage() {
     if (!candidates.length) { setError('Cadastre primeiro a ficha de custo dos produtos para preencher o histórico.'); return; }
     if (!window.confirm('Preencher o custo histórico de ' + candidates.length + ' item(ns) usando a ficha de custo vigente na data de cada venda? O valor de venda não será alterado.')) return;
     setBusy(true); setError(''); setNotice('');
+    let failed = false;
     for (const { item, cost } of candidates) {
       const { error: updateError } = await supabase.from('sale_items').update({ unit_cost_snapshot: Number(cost.unit_cost) }).eq('id', item.id);
-      if (updateError) { setError('Falha ao preencher um item: ' + updateError.message); break; }
+      if (updateError) { setError('Falha ao preencher um item: ' + updateError.message); failed = true; break; }
     }
     await loadData(); setBusy(false);
-    if (!error) setNotice(candidates.length + ' item(ns) receberam custo histórico.');
+    if (!failed) setNotice(candidates.length + ' item(ns) receberam custo histórico.');
   }
 
   return <>
@@ -201,7 +202,7 @@ export default function ResultadoPage() {
             <div className="resultado-panel-heading"><div><span className="eyebrow">FICHA DE CUSTO</span><h2>Quanto custa <em>produzir?</em></h2><p>Cadastre cada componente. A soma forma o custo unitário, sem alterar o preço de venda.</p></div></div>
             <form className="resultado-form" onSubmit={saveCost}>
               <label className="full">Produto<select value={costForm.product_id} onChange={e => setCostForm(current => ({ ...current, product_id: e.target.value }))} required><option value="">Selecione um produto</option>{products.map(product => <option value={product.id} key={product.id}>{product.name}</option>)}</select></label>
-              <label>Vigência a partir de<input type="date" value={costForm.effective_from} onChange={e => setCostForm(current => ({ ...current, effective_from: e.target.value }))} required/></label>
+              <label>Vigência a partir de<input type="month" value={costForm.effective_from.slice(0, 7)} onChange={e => setCostForm(current => ({ ...current, effective_from: e.target.value + '-01' }))} required/></label>
               <label>Filamento (R$)<input type="number" min="0" step="0.0001" value={costForm.filament_cost} onChange={e => setCostForm(current => ({ ...current, filament_cost: e.target.value }))} placeholder="0,00"/></label>
               <label>Embalagem (R$)<input type="number" min="0" step="0.0001" value={costForm.packaging_cost} onChange={e => setCostForm(current => ({ ...current, packaging_cost: e.target.value }))} placeholder="0,00"/></label>
               <label>Cola e consumíveis (R$)<input type="number" min="0" step="0.0001" value={costForm.glue_cost} onChange={e => setCostForm(current => ({ ...current, glue_cost: e.target.value }))} placeholder="0,00"/></label>
@@ -261,7 +262,7 @@ function SaleCostEditor({ sale, busy, onSave }) {
     <div className="resultado-sale-inputs">
       <label>Taxas (R$)<input type="number" min="0" step="0.01" value={fee} onChange={e => setFee(e.target.value)}/></label>
       <label>Frete (R$)<input type="number" min="0" step="0.01" value={shipping} onChange={e => setShipping(e.target.value)}/></label>
-      <button type="button" className="button button-outline" disabled={busy} onClick={() => { void onSave(sale, 'fee_amount', fee).then(() => onSave(sale, 'shipping_cost', shipping)); }}><Save size={14}/> Salvar custos</button>
+      <button type="button" className="button button-outline" disabled={busy} onClick={() => { void onSave(sale, fee, shipping); }}><Save size={14}/> Salvar custos</button>
     </div>
   </article>;
 }
