@@ -90,6 +90,7 @@ export default function Header({ admin = false }) {
       <nav>
         {admin && (
           <>
+            <Link className="text-link" to="/adm/resultado">Resultado CAN ↗</Link>
             <Link className="text-link" to="/adm/infinitepay">InfinitePay ↗</Link>
             <Link className="text-link" to="/">Ver catálogo ↗</Link>
           </>
