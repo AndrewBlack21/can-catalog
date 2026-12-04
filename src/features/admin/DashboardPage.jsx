@@ -396,7 +396,7 @@ export default function DashboardPage() {
   }
 
   return <><Header admin/><main className="admin-main">
-    <div className="admin-title-row"><div><span className="eyebrow"><ShieldCheck size={14}/> PAINEL RESTRITO</span><h1>Seu catálogo,<br/><em>sob controle.</em></h1><p>Gerencie os produtos que aparecem na vitrine CAN Group.</p></div><div className="admin-title-actions"><button className="button button-dark" onClick={() => navigate("/adm/vendas")}><ChartNoAxesCombined size={16}/> Controle de vendas</button><button className="button button-outline" onClick={() => navigate("/adm/gastos")}><Wallet size={16}/> Gastos da CAN</button><button className="button button-outline" onClick={() => navigate("/adm/orcamento-3d")}><Calculator size={16}/> Orçamento 3D</button><button className="button button-outline" onClick={() => navigate("/adm/orcamentos")}><Calculator size={16}/> Orçamentos de clientes</button><button className="button button-outline" onClick={() => navigate("/adm/resultado")}><ChartNoAxesCombined size={16}/> Resultado da CAN</button><button className="button infinitepay-admin-link" onClick={() => navigate("/adm/infinitepay")}><span className="infinitepay-button-mark" aria-hidden="true">i</span> InfinitePay</button><button className="button button-outline" onClick={logout}><LogOut size={16}/> Sair</button></div></div>
+    <div className="admin-title-row"><div><span className="eyebrow"><ShieldCheck size={14}/> PAINEL RESTRITO</span><h1>Seu catálogo,<br/><em>sob controle.</em></h1><p>Gerencie os produtos que aparecem na vitrine CAN Group.</p></div><div className="admin-title-actions"><button className="button button-dark" onClick={() => navigate("/adm/vendas")}><ChartNoAxesCombined size={16}/> Controle de vendas</button><button className="button button-outline" onClick={() => navigate("/adm/gastos")}><Wallet size={16}/> Gastos da CAN</button><button className="button button-outline" onClick={() => navigate("/adm/orcamento-3d")}><Calculator size={16}/> Orçamento 3D</button><button className="button button-outline" onClick={() => navigate("/adm/orcamentos")}><Calculator size={16}/> Orçamentos de clientes</button><button className="button infinitepay-admin-link" onClick={() => navigate("/adm/infinitepay")}><span className="infinitepay-button-mark" aria-hidden="true">i</span> InfinitePay</button><button className="button button-outline" onClick={logout}><LogOut size={16}/> Sair</button></div></div>
     <div className="admin-workspace">
       <aside className="admin-sidebar" aria-label="Navegação do painel administrativo">
         <span className="admin-sidebar-label">GERENCIAMENTO</span>
@@ -406,6 +406,9 @@ export default function DashboardPage() {
           </button>
           <button type="button" className={activeAdminSection === 'personalization' ? 'admin-sidebar-link active' : 'admin-sidebar-link'} onClick={() => setActiveAdminSection('personalization')} aria-current={activeAdminSection === 'personalization' ? 'page' : undefined}>
             <Palette size={18} /><span>Personalização</span>
+          </button>
+          <button type="button" className="admin-sidebar-link" onClick={() => navigate('/adm/resultado')}>
+            <ChartNoAxesCombined size={18} /><span>Resultado da CAN</span>
           </button>
           <div className="admin-sidebar-link is-upcoming" aria-disabled="true" title="Área reservada para campanhas futuras">
             <Megaphone size={18} /><span>Campanhas</span><small>Em breve</small>
