@@ -12,6 +12,7 @@ const CustomerQuotePage = lazy(() => import('../features/admin/CustomerQuotePage
 const SalesPage = lazy(() => import('../features/admin/SalesPage.jsx'));
 const ExpensesPage = lazy(() => import('../features/admin/ExpensesPage.jsx'));
 const InfinitePayPage = lazy(() => import('../features/admin/InfinitePayPage.jsx'));
+const ResultadoPage = lazy(() => import('../features/admin/ResultadoPage.jsx'));
 
 function BackToTop() {
   const [visible, setVisible] = useState(false);
@@ -56,6 +57,7 @@ export default function App() {
               <Route path="/adm/vendas" element={<SalesPage />} />
               <Route path="/adm/gastos" element={<ExpensesPage />} />
               <Route path="/adm/infinitepay" element={<InfinitePayPage />} />
+              <Route path="/adm/resultado" element={<ResultadoPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
