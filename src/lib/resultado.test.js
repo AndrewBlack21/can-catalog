@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { calculateFinancialSummary, getEffectiveCost, monthKey } from './resultado.ts';
+
+describe('calculateFinancialSummary', () => {
+  it('separa custo de produção, taxas, frete e investimento', () => {
+    const result = calculateFinancialSummary({
+      sales: [{ total_amount: 200, fee_amount: 10, shipping_cost: 5 }],
+      items: [{ quantity: 2, unit_cost_snapshot: 30 }],
+      expenses: [{ expense_type: 'investment', total_amount: 500, payment_method: 'pix' }]
+    });
+    expect(result.productionCost).toBe(60);
+    expect(result.netProfit).toBe(125);
+    expect(result.investment).toBe(500);
+    expect(result.remainingInvestment).toBe(315);
+  });
+
+  it('sinaliza itens sem custo histórico', () => {
+    const result = calculateFinancialSummary({ items: [{ quantity: 1, unit_cost_snapshot: null }] });
+    expect(result.missingCostItems).toBe(1);
+  });
+
+  it('calcula parcelas pagas no cartão para o caixa', () => {
+    const result = calculateFinancialSummary({
+      expenses: [{ total_amount: 120, payment_method: 'credit', installments_count: 4, installments_paid: 2 }]
+    });
+    expect(result.cashBalance).toBe(-60);
+  });
+});
+
+describe('cost history', () => {
+  it('selects the cost version effective on the sale date', () => {
+    const versions = [
+      { product_id: 'p1', effective_from: '2026-01-01', unit_cost: 10 },
+      { product_id: 'p1', effective_from: '2026-03-01', unit_cost: 14 }
+    ];
+    expect(getEffectiveCost(versions, 'p1', '2026-02-10').unit_cost).toBe(10);
+    expect(getEffectiveCost(versions, 'p1', '2026-04-10').unit_cost).toBe(14);
+  });
+
+  it('formats month keys consistently', () => {
+    expect(monthKey('2026-12-03T10:00:00.000Z')).toMatch(/^2026-\d{2}$/);
+  });
+});
