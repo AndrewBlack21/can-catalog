@@ -8,7 +8,7 @@ import '../../styles/resultado.css';
 const monthStart = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 7) + '-01'; };
 const money = value => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const blankPrinter = () => ({ name: '', model: '', power_watts: '120', kwh_price: '0.95', machine_hour_cost: '1.00', notes: '' });
-const blankProfile = () => ({ product_id: '', printer_id: '', filament_type_id: '', effective_from: monthStart(), waste_percent: '5', packaging_cost: '0', glue_cost: '0', other_cost: '0', labor_minutes: '0', labor_hour_cost: '0', notes: '' });
+const blankProfile = () => ({ product_id: '', printer_id: '', filament_type_id: '', effective_from: monthStart(), waste_percent: '5', packaging_cost: '0', glue_cost: '0', other_cost: '0', labor_minutes: '0', labor_hour_cost: '0', is_default: true, notes: '' });
 const detailsOf = product => Array.isArray(product.product_print_details) ? product.product_print_details[0] : product.product_print_details;
 
 export default function ProductionSettingsPage() {
@@ -74,7 +74,7 @@ export default function ProductionSettingsPage() {
       waste_percent: Number(profileForm.waste_percent), packaging_cost: Number(profileForm.packaging_cost),
       glue_cost: Number(profileForm.glue_cost), other_cost: Number(profileForm.other_cost),
       labor_minutes: Number(profileForm.labor_minutes), labor_hour_cost: Number(profileForm.labor_hour_cost),
-      notes: profileForm.notes.trim() || null, active: true
+      is_default: Boolean(profileForm.is_default), notes: profileForm.notes.trim() || null, active: true
     };
     const numeric = ['waste_percent','packaging_cost','glue_cost','other_cost','labor_minutes','labor_hour_cost'];
     if (!payload.printer_id || !payload.filament_type_id || !payload.effective_from || numeric.some(key => !Number.isFinite(payload[key]) || payload[key] < 0)) {
@@ -130,6 +130,7 @@ export default function ProductionSettingsPage() {
           <label>Impressora<select required value={profileForm.printer_id} onChange={e => setProfileForm(v => ({ ...v, printer_id: e.target.value }))}><option value="">Selecione a máquina</option>{printers.filter(item => item.active).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label>Filamento<select required value={profileForm.filament_type_id} onChange={e => setProfileForm(v => ({ ...v, filament_type_id: e.target.value }))}><option value="">Selecione a bobina</option>{filaments.map(item => <option key={item.id} value={item.id}>{item.name} · {item.material}</option>)}</select></label>
           <label>Vigência a partir de<input type="date" required value={profileForm.effective_from} onChange={e => setProfileForm(v => ({ ...v, effective_from: e.target.value }))}/></label>
+          <label className="full"><span><input type="checkbox" checked={profileForm.is_default} onChange={e => setProfileForm(v => ({ ...v, is_default: e.target.checked }))}/> Usar esta combinação como padrão para calcular novas vendas</span></label>
           <label>Desperdício (%)<input type="number" min="0" max="200" step="0.1" value={profileForm.waste_percent} onChange={e => setProfileForm(v => ({ ...v, waste_percent: e.target.value }))}/></label>
           <label>Embalagem (R$/peça)<input type="number" min="0" step="0.0001" value={profileForm.packaging_cost} onChange={e => setProfileForm(v => ({ ...v, packaging_cost: e.target.value }))}/></label>
           <label>Cola/consumíveis (R$/peça)<input type="number" min="0" step="0.0001" value={profileForm.glue_cost} onChange={e => setProfileForm(v => ({ ...v, glue_cost: e.target.value }))}/></label>
@@ -146,7 +147,7 @@ export default function ProductionSettingsPage() {
       </section>
       <section className="resultado-panel">
         <div className="resultado-panel-heading"><div><span className="eyebrow">HISTÓRICO DE CONFIGURAÇÕES</span><h2>Perfis de <em>produção.</em></h2><p>Alterações futuras criam uma nova vigência e não reescrevem os custos das vendas antigas.</p></div></div>
-        {profiles.length ? <div className="resultado-cost-list">{profiles.map(profile => <article key={profile.id}><div><strong>{profile.products?.name || 'Produto'} · {profile.printers?.name || 'Impressora'}</strong><small>{profile.filament_types?.name || 'Filamento'} · Vigente desde {new Date(profile.effective_from + 'T12:00:00').toLocaleDateString('pt-BR')} · Desperdício {profile.waste_percent}%</small></div></article>)}</div> : <div className="empty-state">Nenhuma ficha automática cadastrada.</div>}
+        {profiles.length ? <div className="resultado-cost-list">{profiles.map(profile => <article key={profile.id}><div><strong>{profile.products?.name || 'Produto'} · {profile.printers?.name || 'Impressora'}</strong><small>{profile.filament_types?.name || 'Filamento'} · Vigente desde {new Date(profile.effective_from + 'T12:00:00').toLocaleDateString('pt-BR')} · Desperdício {profile.waste_percent}% · {profile.is_default ? 'Padrão' : 'Alternativa'}</small></div></article>)}</div> : <div className="empty-state">Nenhuma ficha automática cadastrada.</div>}
       </section>
       <section className="resultado-panel">
         <div className="resultado-panel-heading"><div><span className="eyebrow">PRÓXIMO PASSO</span><h2>Dados completos do <em>produto.</em></h2><p>Para calcular corretamente, mantenha o peso e o tempo de impressão atualizados em cada produto e o preço real de cada bobina no cadastro de filamentos.</p></div></div>

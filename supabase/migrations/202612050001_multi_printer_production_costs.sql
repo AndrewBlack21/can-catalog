@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS public.product_production_profiles (
   labor_minutes numeric(10,2) NOT NULL DEFAULT 0 CHECK (labor_minutes >= 0),
   labor_hour_cost numeric(12,4) NOT NULL DEFAULT 0 CHECK (labor_hour_cost >= 0),
   active boolean NOT NULL DEFAULT true,
+  is_default boolean NOT NULL DEFAULT true,
   notes text,
   created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL DEFAULT auth.uid(),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -36,7 +37,30 @@ CREATE TABLE IF NOT EXISTS public.product_production_profiles (
 
 CREATE INDEX IF NOT EXISTS product_production_profiles_lookup_idx
   ON public.product_production_profiles(product_id, effective_from DESC)
-  WHERE active = true;
+  WHERE active = true AND is_default = true;
+
+CREATE OR REPLACE FUNCTION public.set_default_product_production_profile()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $
+BEGIN
+  IF NEW.is_default THEN
+    UPDATE public.product_production_profiles
+    SET is_default = false
+    WHERE product_id = NEW.product_id AND id <> NEW.id AND is_default = true;
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.set_default_product_production_profile() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS product_production_profile_default ON public.product_production_profiles;
+CREATE TRIGGER product_production_profile_default
+  BEFORE INSERT OR UPDATE OF is_default, product_id
+  ON public.product_production_profiles
+  FOR EACH ROW EXECUTE FUNCTION public.set_default_product_production_profile();
 
 ALTER TABLE public.printers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_production_profiles ENABLE ROW LEVEL SECURITY;
@@ -94,6 +118,7 @@ BEGIN
   JOIN public.filament_types AS ft ON ft.id = pp.filament_type_id
   WHERE pp.product_id = NEW.product_id
     AND pp.active = true
+    AND pp.is_default = true
     AND pp.effective_from <= COALESCE(sale_date, CURRENT_DATE)
     AND pr.active = true
     AND ft.active = true
