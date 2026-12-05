@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, BarChart3, Boxes, CalendarDays, CircleAlert, CircleDollarSign, Coins, Package, Plus, RefreshCw, Save, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowLeft, BarChart3, Boxes, CalendarDays, CircleAlert, CircleDollarSign, Coins, Package, Plus, Printer, RefreshCw, Save, TrendingUp, Wallet } from 'lucide-react';
 import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
 import { calculateFinancialSummary, getEffectiveCost, money, monthKey } from '../../lib/resultado.ts';
@@ -157,6 +157,7 @@ export default function ResultadoPage() {
           <p>Entenda o lucro real, os custos de produção e quanto do investimento já retornou.</p>
         </div>
         <div className="admin-title-actions">
+          <button className="button button-outline" type="button" onClick={() => navigate("/adm/producao")}><Printer size={15}/> Configurar produção</button>
           <button className="button button-outline" type="button" onClick={() => void loadData()} disabled={loading || busy}><RefreshCw size={15}/> Atualizar</button>
         </div>
       </div>

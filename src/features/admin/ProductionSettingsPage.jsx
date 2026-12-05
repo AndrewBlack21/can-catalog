@@ -1,0 +1,157 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, Cpu, Plus, Save, Settings2 } from 'lucide-react';
+import Header from '../../components/Header.jsx';
+import { supabase } from '../../lib/supabase.js';
+import '../../styles/resultado.css';
+
+const monthStart = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 7) + '-01'; };
+const money = value => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const blankPrinter = () => ({ name: '', model: '', power_watts: '120', kwh_price: '0.95', machine_hour_cost: '1.00', notes: '' });
+const blankProfile = () => ({ product_id: '', printer_id: '', filament_type_id: '', effective_from: monthStart(), waste_percent: '5', packaging_cost: '0', glue_cost: '0', other_cost: '0', labor_minutes: '0', labor_hour_cost: '0', notes: '' });
+const detailsOf = product => Array.isArray(product.product_print_details) ? product.product_print_details[0] : product.product_print_details;
+
+export default function ProductionSettingsPage() {
+  const [printers, setPrinters] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [filaments, setFilaments] = useState([]);
+  const [profiles, setProfiles] = useState([]);
+  const [printerForm, setPrinterForm] = useState(blankPrinter);
+  const [profileForm, setProfileForm] = useState(blankProfile);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const navigate = useNavigate();
+
+  async function loadData() {
+    setLoading(true); setError('');
+    const results = await Promise.all([
+      supabase.from('printers').select('*').order('name'),
+      supabase.from('products').select('id,name,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
+      supabase.from('filament_types').select('id,name,material,spool_weight_g,spool_price,active').eq('active', true).order('name'),
+      supabase.from('product_production_profiles').select('*,products(name),printers(name),filament_types(name)').order('effective_from', { ascending: false })
+    ]);
+    const failed = results.find(result => result.error);
+    if (failed) setError('Não foi possível carregar as configurações. A migration de múltiplas impressoras ainda precisa ser aplicada no Supabase de Preview. ' + failed.error.message);
+    else {
+      setPrinters(results[0].data || []);
+      setProducts(results[1].data || []);
+      setFilaments(results[2].data || []);
+      setProfiles(results[3].data || []);
+      setProfileForm(current => ({ ...current, printer_id: current.printer_id || results[0].data?.find(item => item.active)?.id || '', filament_type_id: current.filament_type_id || results[2].data?.[0]?.id || '' }));
+    }
+    setLoading(false);
+  }
+  useEffect(() => { void loadData(); }, []);
+
+  async function savePrinter(event) {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    const payload = {
+      name: printerForm.name.trim(), model: printerForm.model.trim() || null,
+      power_watts: Number(printerForm.power_watts), kwh_price: Number(printerForm.kwh_price),
+      machine_hour_cost: Number(printerForm.machine_hour_cost), notes: printerForm.notes.trim() || null
+    };
+    if (!payload.name || Object.entries(payload).some(([key, value]) => ['power_watts','kwh_price','machine_hour_cost'].includes(key) && (!Number.isFinite(value) || value < 0))) {
+      setError('Informe o nome e valores válidos para a impressora.'); setBusy(false); return;
+    }
+    const { error: saveError } = await supabase.from('printers').insert(payload);
+    if (saveError) setError('Não foi possível salvar a impressora: ' + saveError.message);
+    else { setPrinterForm(blankPrinter()); await loadData(); setNotice('Impressora cadastrada.'); }
+    setBusy(false);
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    const product = products.find(item => item.id === profileForm.product_id);
+    const details = product && detailsOf(product);
+    if (!product || !details || !Number(details.filament_weight_g) || (!Number(details.print_time_hours) && !Number(details.print_time_minutes))) {
+      setError('O produto precisa ter peso de filamento e tempo de impressão preenchidos no cadastro antes de configurar o custo automático.'); setBusy(false); return;
+    }
+    const payload = {
+      product_id: profileForm.product_id, printer_id: profileForm.printer_id,
+      filament_type_id: profileForm.filament_type_id, effective_from: profileForm.effective_from,
+      waste_percent: Number(profileForm.waste_percent), packaging_cost: Number(profileForm.packaging_cost),
+      glue_cost: Number(profileForm.glue_cost), other_cost: Number(profileForm.other_cost),
+      labor_minutes: Number(profileForm.labor_minutes), labor_hour_cost: Number(profileForm.labor_hour_cost),
+      notes: profileForm.notes.trim() || null, active: true
+    };
+    const numeric = ['waste_percent','packaging_cost','glue_cost','other_cost','labor_minutes','labor_hour_cost'];
+    if (!payload.printer_id || !payload.filament_type_id || !payload.effective_from || numeric.some(key => !Number.isFinite(payload[key]) || payload[key] < 0)) {
+      setError('Confira impressora, filamento, vigência e custos adicionais.'); setBusy(false); return;
+    }
+    const { error: saveError } = await supabase.from('product_production_profiles').upsert(payload, { onConflict: 'product_id,printer_id,effective_from' });
+    if (saveError) setError('Não foi possível salvar a ficha automática: ' + saveError.message);
+    else { setProfileForm(blankProfile()); await loadData(); setNotice('Ficha automática salva. Novas vendas usarão o custo vigente.'); }
+    setBusy(false);
+  }
+
+  const selectedProduct = products.find(item => item.id === profileForm.product_id);
+  const selectedDetails = selectedProduct && detailsOf(selectedProduct);
+  const estimate = useMemo(() => {
+    const filament = filaments.find(item => item.id === profileForm.filament_type_id);
+    if (!filament || !selectedDetails || Number(filament.spool_weight_g) <= 0) return null;
+    const grams = Number(selectedDetails.filament_weight_g || 0) * (1 + Number(profileForm.waste_percent || 0) / 100);
+    const hours = Number(selectedDetails.print_time_hours || 0) + Number(selectedDetails.print_time_minutes || 0) / 60;
+    const printer = printers.find(item => item.id === profileForm.printer_id);
+    if (!printer) return null;
+    return grams * Number(filament.spool_price) / Number(filament.spool_weight_g)
+      + hours * Number(printer.power_watts) / 1000 * Number(printer.kwh_price)
+      + hours * Number(printer.machine_hour_cost)
+      + Number(profileForm.labor_minutes || 0) / 60 * Number(profileForm.labor_hour_cost || 0)
+      + Number(profileForm.packaging_cost || 0) + Number(profileForm.glue_cost || 0) + Number(profileForm.other_cost || 0);
+  }, [filaments, profileForm, printers, selectedDetails]);
+
+  return <>
+    <Header admin/>
+    <main className="admin-main resultado-main">
+      <div className="admin-title-row resultado-heading">
+        <div><button className="sales-back" type="button" onClick={() => navigate('/adm/resultado')}><ArrowLeft size={15}/> Resultado da CAN</button><span className="eyebrow"><Settings2 size={14}/> CONFIGURAÇÃO DE PRODUÇÃO</span><h1>Produção<br/><em>inteligente.</em></h1><p>Cadastre máquinas e defina como cada produto é produzido em cada impressora.</p></div>
+      </div>
+      {error && <div className="resultado-alert error" role="alert">{error}</div>}
+      {notice && <div className="resultado-alert success" role="status">{notice}</div>}
+      <section className="resultado-panel">
+        <div className="resultado-panel-heading"><div><span className="eyebrow">PARQUE DE MÁQUINAS</span><h2>Suas <em>impressoras.</em></h2><p>Cada máquina pode ter consumo, tarifa de energia e reserva de manutenção próprios.</p></div></div>
+        <form className="resultado-form" onSubmit={savePrinter}>
+          <label>Nome da impressora<input required value={printerForm.name} onChange={e => setPrinterForm(v => ({ ...v, name: e.target.value }))} placeholder="Ex.: Bambu Lab A1 principal"/></label>
+          <label>Modelo<input value={printerForm.model} onChange={e => setPrinterForm(v => ({ ...v, model: e.target.value }))} placeholder="Ex.: Bambu Lab A1"/></label>
+          <label>Potência média (W)<input type="number" min="0" step="0.1" required value={printerForm.power_watts} onChange={e => setPrinterForm(v => ({ ...v, power_watts: e.target.value }))}/></label>
+          <label>Tarifa de energia (R$/kWh)<input type="number" min="0" step="0.0001" required value={printerForm.kwh_price} onChange={e => setPrinterForm(v => ({ ...v, kwh_price: e.target.value }))}/></label>
+          <label>Reserva de manutenção/depreciação (R$/h)<input type="number" min="0" step="0.0001" required value={printerForm.machine_hour_cost} onChange={e => setPrinterForm(v => ({ ...v, machine_hour_cost: e.target.value }))}/></label>
+          <label className="full">Observações<input value={printerForm.notes} onChange={e => setPrinterForm(v => ({ ...v, notes: e.target.value }))} placeholder="Opcional"/></label>
+          <button className="button button-primary" disabled={busy}><Plus size={16}/> Cadastrar impressora</button>
+        </form>
+        {printers.length > 0 && <div className="resultado-cost-list">{printers.map(printer => <article key={printer.id}><div><strong>{printer.name} {printer.model ? '· ' + printer.model : ''}</strong><small>{printer.power_watts} W · {money(printer.kwh_price)}/kWh · {money(printer.machine_hour_cost)}/hora · {printer.active ? 'Ativa' : 'Inativa'}</small></div></article>)}</div>}
+      </section>
+      <section className="resultado-panel">
+        <div className="resultado-panel-heading"><div><span className="eyebrow">FICHA TÉCNICA AUTOMÁTICA</span><h2>Vincular produto e <em>máquina.</em></h2><p>O peso e o tempo vêm do cadastro do produto. O custo é calculado com a bobina e a impressora selecionadas.</p></div></div>
+        <form className="resultado-form" onSubmit={saveProfile}>
+          <label className="full">Produto<select required value={profileForm.product_id} onChange={e => setProfileForm(v => ({ ...v, product_id: e.target.value }))}><option value="">Selecione o produto</option>{products.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
+          <label>Impressora<select required value={profileForm.printer_id} onChange={e => setProfileForm(v => ({ ...v, printer_id: e.target.value }))}><option value="">Selecione a máquina</option>{printers.filter(item => item.active).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label>Filamento<select required value={profileForm.filament_type_id} onChange={e => setProfileForm(v => ({ ...v, filament_type_id: e.target.value }))}><option value="">Selecione a bobina</option>{filaments.map(item => <option key={item.id} value={item.id}>{item.name} · {item.material}</option>)}</select></label>
+          <label>Vigência a partir de<input type="date" required value={profileForm.effective_from} onChange={e => setProfileForm(v => ({ ...v, effective_from: e.target.value }))}/></label>
+          <label>Desperdício (%)<input type="number" min="0" max="200" step="0.1" value={profileForm.waste_percent} onChange={e => setProfileForm(v => ({ ...v, waste_percent: e.target.value }))}/></label>
+          <label>Embalagem (R$/peça)<input type="number" min="0" step="0.0001" value={profileForm.packaging_cost} onChange={e => setProfileForm(v => ({ ...v, packaging_cost: e.target.value }))}/></label>
+          <label>Cola/consumíveis (R$/peça)<input type="number" min="0" step="0.0001" value={profileForm.glue_cost} onChange={e => setProfileForm(v => ({ ...v, glue_cost: e.target.value }))}/></label>
+          <label>Outros custos (R$/peça)<input type="number" min="0" step="0.0001" value={profileForm.other_cost} onChange={e => setProfileForm(v => ({ ...v, other_cost: e.target.value }))}/></label>
+          <label>Trabalho manual (minutos)<input type="number" min="0" step="0.1" value={profileForm.labor_minutes} onChange={e => setProfileForm(v => ({ ...v, labor_minutes: e.target.value }))}/></label>
+          <label>Mão de obra (R$/hora)<input type="number" min="0" step="0.01" value={profileForm.labor_hour_cost} onChange={e => setProfileForm(v => ({ ...v, labor_hour_cost: e.target.value }))}/></label>
+          {selectedDetails && <div className="resultado-cost-preview full"><small>Dados do cadastro do produto</small><strong>{selectedDetails.filament_weight_g || 0} g · {Number(selectedDetails.print_time_hours || 0) + Number(selectedDetails.print_time_minutes || 0) / 60} h de impressão</strong></div>}
+          {estimate != null && <div className="resultado-cost-preview full"><small>Custo automático estimado por peça</small><strong>{money(estimate)}</strong></div>}
+          <label className="full">Observações<input value={profileForm.notes} onChange={e => setProfileForm(v => ({ ...v, notes: e.target.value }))} placeholder="Ex.: perfil de qualidade, bico ou acabamento"/></label>
+          <button className="button button-primary" disabled={busy || !printers.length || !filaments.length}><Save size={16}/> Salvar ficha de produção</button>
+        </form>
+        {!printers.length && <div className="empty-state">Cadastre uma impressora acima para configurar os custos automáticos.</div>}
+        {!filaments.length && <div className="empty-state">Cadastre um filamento na Calculadora de custo 3D antes de montar a ficha.</div>}
+      </section>
+      <section className="resultado-panel">
+        <div className="resultado-panel-heading"><div><span className="eyebrow">HISTÓRICO DE CONFIGURAÇÕES</span><h2>Perfis de <em>produção.</em></h2><p>Alterações futuras criam uma nova vigência e não reescrevem os custos das vendas antigas.</p></div></div>
+        {profiles.length ? <div className="resultado-cost-list">{profiles.map(profile => <article key={profile.id}><div><strong>{profile.products?.name || 'Produto'} · {profile.printers?.name || 'Impressora'}</strong><small>{profile.filament_types?.name || 'Filamento'} · Vigente desde {new Date(profile.effective_from + 'T12:00:00').toLocaleDateString('pt-BR')} · Desperdício {profile.waste_percent}%</small></div></article>)}</div> : <div className="empty-state">Nenhuma ficha automática cadastrada.</div>}
+      </section>
+      <section className="resultado-panel">
+        <div className="resultado-panel-heading"><div><span className="eyebrow">PRÓXIMO PASSO</span><h2>Dados completos do <em>produto.</em></h2><p>Para calcular corretamente, mantenha o peso e o tempo de impressão atualizados em cada produto e o preço real de cada bobina no cadastro de filamentos.</p></div></div>
+        <button className="button button-outline" type="button" onClick={() => navigate('/adm/orcamento-3d')}><Cpu size={16}/> Abrir calculadora de custo 3D</button>
+      </section>
+    </main>
+  </>;
+}
