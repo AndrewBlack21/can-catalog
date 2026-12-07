@@ -70,6 +70,12 @@ export default function ProductionSettingsPage() {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
     const product = products.find(item => item.id === profileForm.product_id);
     const details = product && detailsOf(product);
+    const alreadyRegistered = profiles.some(profile => profile.product_id === profileForm.product_id && profile.printer_id === profileForm.printer_id && profile.id !== editingProfileId);
+    if (alreadyRegistered) {
+      setError('Este produto já possui uma ficha cadastrada para a impressora selecionada. Edite a ficha existente para alterar seus dados.');
+      setBusy(false);
+      return;
+    }
     if (!product || !details || !Number(details.filament_weight_g) || (!Number(details.print_time_hours) && !Number(details.print_time_minutes))) {
       setError('O produto precisa ter peso de filamento e tempo de impressão preenchidos no cadastro antes de configurar o custo automático.'); setBusy(false); return;
     }
@@ -119,10 +125,14 @@ export default function ProductionSettingsPage() {
     const details = detailsOf(product);
     return Boolean(details && Number(details.filament_weight_g) > 0 && (Number(details.print_time_hours) > 0 || Number(details.print_time_minutes) > 0));
   };
-  const productsWithoutDefaultProfile = products.filter(product =>
-    !profiles.some(profile => profile.product_id === product.id && profile.is_default && profile.active !== false));
-  const bulkCandidates = productsWithoutDefaultProfile.filter(hasPrintDetails);
-  const bulkIgnored = productsWithoutDefaultProfile.length - bulkCandidates.length;
+  // A pendência é específica da impressora selecionada: uma ficha em outra
+  // máquina não impede o cadastro, mas a mesma combinação não deve duplicar.
+  const productsWithoutSelectedPrinterProfile = products.filter(product =>
+    !profiles.some(profile => profile.product_id === product.id && profile.printer_id === profileForm.printer_id));
+  const selectableProducts = products.filter(product =>
+    !profiles.some(profile => profile.product_id === product.id && profile.printer_id === profileForm.printer_id && profile.id !== editingProfileId));
+  const bulkCandidates = productsWithoutSelectedPrinterProfile.filter(hasPrintDetails);
+  const bulkIgnored = productsWithoutSelectedPrinterProfile.length - bulkCandidates.length;
 
   async function applyDefaultProfiles() {
     const printer = printers.find(item => item.id === profileForm.printer_id && item.active) || printers.find(item => item.active);
@@ -217,7 +227,7 @@ export default function ProductionSettingsPage() {
       <section className="resultado-panel">
         <div className="resultado-panel-heading"><div><span className="eyebrow">FICHA TÉCNICA AUTOMÁTICA</span><h2>Vincular produto e <em>máquina.</em></h2><p>O peso e o tempo vêm do cadastro do produto. O custo é calculado com a bobina e a impressora selecionadas.</p></div></div>
         <form className="resultado-form" onSubmit={saveProfile}>
-          <label className="full">Produto<select required value={profileForm.product_id} onChange={e => setProfileForm(v => ({ ...v, product_id: e.target.value }))}><option value="">Selecione o produto</option>{products.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
+          <label className="full">Produto<select required value={profileForm.product_id} onChange={e => setProfileForm(v => ({ ...v, product_id: e.target.value }))}><option value="">Selecione o produto</option>{selectableProducts.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
           <label>Impressora<select required value={profileForm.printer_id} onChange={e => setProfileForm(v => ({ ...v, printer_id: e.target.value }))}><option value="">Selecione a máquina</option>{printers.filter(item => item.active).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label>Filamento<select required value={profileForm.filament_type_id} onChange={e => setProfileForm(v => ({ ...v, filament_type_id: e.target.value }))}><option value="">Selecione a bobina</option>{filaments.map(item => <option key={item.id} value={item.id}>{item.name} · {item.material}</option>)}</select></label>
           <label>Vigência a partir de<input type="date" required value={profileForm.effective_from} onChange={e => setProfileForm(v => ({ ...v, effective_from: e.target.value }))}/></label>
@@ -235,7 +245,7 @@ export default function ProductionSettingsPage() {
           {editingProfileId && <button className="button button-outline" type="button" disabled={busy} onClick={() => { setEditingProfileId(null); setProfileForm(current => ({ ...blankProfile(), printer_id: current.printer_id, filament_type_id: current.filament_type_id })); }}><X size={16}/> Cancelar edição</button>}
         </form>
         <div className="resultado-cost-preview full" style={{ marginTop: 14 }}>
-          <small>Automatização: usa a impressora e o filamento selecionados acima (ou os primeiros ativos) e os custos adicionais do formulário. {bulkCandidates.length} produto(s) sem ficha padrão com peso/tempo serão criados; {bulkIgnored} sem peso/tempo serão ignorados.</small>
+          <small>Automatização: considera somente produtos ainda não cadastrados na impressora selecionada. {bulkCandidates.length} produto(s) com peso/tempo estão pendentes; {bulkIgnored} sem peso/tempo serão ignorados. Produtos já vinculados a esta máquina não entram novamente.</small>
           <button className="button button-outline" type="button" disabled={busy || loading || !printers.some(item => item.active) || !filaments.length} onClick={() => void applyDefaultProfiles()}><Sparkles size={16}/> Aplicar padrão aos produtos sem ficha ({bulkCandidates.length})</button>
         </div>
         {!printers.length && <div className="empty-state">Cadastre uma impressora acima para configurar os custos automáticos.</div>}
