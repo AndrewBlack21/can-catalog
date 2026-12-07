@@ -916,3 +916,140 @@
   .admin-shell .admin-main .admin-categories form { align-items: stretch; flex-direction: column; }
   .admin-shell .admin-main .admin-form-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* Raise the admin layer above legacy page-level styles without touching their markup. */
+.admin-shell .admin-content .product-form input:not([type="checkbox"]):not([type="file"]),
+.admin-shell .admin-content .product-form select,
+.admin-shell .admin-content .product-form textarea,
+.admin-shell .admin-content .admin-categories input,
+.admin-shell .admin-content .print-fields input,
+.admin-shell .admin-content .print-fields select,
+.admin-shell .admin-content .resultado-form input,
+.admin-shell .admin-content .resultado-form select,
+.admin-shell .admin-content .resultado-form textarea,
+.admin-shell .admin-content .expenses-filters input,
+.admin-shell .admin-content .expenses-filters select {
+  min-height: 44px;
+  padding: 11px 13px;
+  color: #2c3629;
+  background: #fff;
+  border: 1px solid #dfe5da;
+  border-radius: 10px;
+  font-size: 12px;
+  box-shadow: inset 0 1px 1px rgb(31 48 28 / 2%);
+}
+.admin-shell .admin-content .product-form textarea,
+.admin-shell .admin-content .resultado-form textarea { min-height: 100px; }
+.admin-shell .admin-content .product-form label,
+.admin-shell .admin-content .resultado-form label,
+.admin-shell .admin-content .admin-form-grid label { display: block; color: #566250; font-size: 11px; font-weight: 650; }
+.admin-shell .admin-content .product-form label small,
+.admin-shell .admin-content .admin-form-grid label small {
+  display: block;
+  margin-top: 6px;
+  color: #929b8c;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.admin-shell .admin-content .admin-file-field {
+  padding: 14px;
+  background: #f7f9f4;
+  border: 1px dashed #cbd8c3;
+  border-radius: 12px;
+}
+.admin-shell .admin-content .admin-file-field > span { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: #3d5638; font-weight: 700; }
+.admin-shell .admin-content .admin-file-field input[type="file"] { width: 100%; color: #687563; font-size: 10px; }
+.admin-shell .admin-content .admin-form-actions { padding-top: 7px; }
+.admin-shell .admin-content .sales-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 14px;
+  padding: 0;
+  color: #74836d;
+  background: transparent;
+  border: 0;
+  font-size: 10px;
+  font-weight: 700;
+}
+.admin-shell .admin-content .sales-back:hover { color: #2c4729; }
+.admin-shell .admin-content .sales-back + .eyebrow { display: flex; }
+.admin-shell .admin-content > .site-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: auto;
+  min-height: 0;
+  margin: 0 auto 24px;
+  padding: 0 0 15px;
+  background: transparent;
+  border-bottom: 1px solid #e4e9df;
+}
+.admin-shell .admin-content > .site-header .brand { gap: 9px; }
+.admin-shell .admin-content > .site-header .brand-logo { width: 30px; height: 30px; object-fit: contain; }
+.admin-shell .admin-content > .site-header .brand strong { color: #40533b; font-size: 10px; }
+.admin-shell .admin-content > .site-header .brand small { color: #8b9684; font-size: 7px; }
+.admin-shell .admin-content .publication-toolbar input { border: 0; box-shadow: none; }
+.admin-shell .admin-content .publication-toolbar input:focus { outline: 0; box-shadow: none; }
+.admin-shell .admin-content .infinitepay-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px;
+  background: #f4f6f1;
+  border: 1px solid #e8ece4;
+  border-radius: 11px;
+}
+.admin-shell .admin-content .infinitepay-filters button {
+  min-height: 34px;
+  padding: 0 11px;
+  color: #7a8574;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.admin-shell .admin-content .infinitepay-filters button.active {
+  color: #2e472b;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(31 48 28 / 8%);
+}
+.admin-shell .admin-content .infinitepay-product-row {
+  display: grid;
+  grid-template-columns: 62px minmax(150px, .8fr) minmax(240px, 1.5fr);
+  align-items: center;
+  gap: 16px;
+  padding: 15px;
+  background: #fff;
+  border: 1px solid #e7ebe3;
+  border-radius: 13px;
+}
+.admin-shell .admin-content .infinitepay-product-row + .infinitepay-product-row { margin-top: 9px; }
+.admin-shell .admin-content .infinitepay-product-thumb { width: 62px; height: 62px; overflow: hidden; border-radius: 10px; background: #f1f4ed; }
+.admin-shell .admin-content .infinitepay-product-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.admin-shell .admin-content .infinitepay-link-editor input { min-height: 40px; }
+.admin-shell .admin-content .infinitepay-save {
+  min-height: 36px;
+  padding: 0 13px;
+  color: #fff;
+  background: #294329;
+  border: 0;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.admin-shell .admin-content .infinitepay-save:disabled { opacity: .45; }
+@media (max-width: 820px) {
+  .admin-shell .admin-content .infinitepay-product-row { grid-template-columns: 52px minmax(0, 1fr); }
+  .admin-shell .admin-content .infinitepay-link-editor { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .admin-shell .admin-content > .site-header { margin-bottom: 17px; }
+  .admin-shell .admin-content .infinitepay-product-row { grid-template-columns: 46px minmax(0, 1fr); gap: 11px; padding: 12px; }
+  .admin-shell .admin-content .infinitepay-product-thumb { width: 46px; height: 46px; }
+  .admin-shell .admin-content .infinitepay-filters { width: 100%; justify-content: space-between; }
+  .admin-shell .admin-content .infinitepay-filters button { flex: 1; padding-inline: 6px; }
+}
