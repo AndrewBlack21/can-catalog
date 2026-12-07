@@ -2,6 +2,7 @@ import { Navigate } from 'react-router-dom';
 import AdminLayout from './AdminLayout.jsx';
 import useAdminSession from './useAdminSession.js';
 import '../../styles/admin-ui.css';
+import '../../styles/admin-refresh.css';
 
 export default function RequireAdmin() {
   const { status, isAdmin } = useAdminSession();
