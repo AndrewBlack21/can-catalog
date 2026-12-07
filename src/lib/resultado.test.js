@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateFinancialSummary, getEffectiveCost, monthKey } from './resultado.ts';
+import { analyzeProduct, calculateFinancialSummary, getEffectiveCost, getResultStatus, monthKey } from './resultado.ts';
 
 describe('calculateFinancialSummary', () => {
   it('separa custo de produção, taxas, frete e investimento', () => {
@@ -72,5 +72,61 @@ describe('cost history', () => {
 
   it('formats month keys consistently', () => {
     expect(monthKey('2026-12-03T10:00:00.000Z')).toMatch(/^2026-\d{2}$/);
+  });
+});
+
+describe('analyzeProduct (produção x venda)', () => {
+  it('margem saudável usando o preço médio vendido', () => {
+    const result = analyzeProduct({ listPrice: 100, averageSoldPrice: 90, unitCost: 45, quantity: 4 });
+    expect(result.hasCost).toBe(true);
+    expect(result.baseLabel).toBe('preço médio vendido');
+    expect(result.unitProfit).toBe(45);
+    expect(result.margin).toBeCloseTo(50);
+    expect(result.status).toBe('healthy');
+  });
+
+  it('margem negativa quando o custo passa do preço de venda', () => {
+    const result = analyzeProduct({ listPrice: 50, averageSoldPrice: 50, unitCost: 65, quantity: 2 });
+    expect(result.unitProfit).toBe(-15);
+    expect(result.margin).toBeCloseTo(-30);
+    expect(result.status).toBe('negative');
+  });
+
+  it('margem baixa abaixo de 20%', () => {
+    const result = analyzeProduct({ listPrice: 100, averageSoldPrice: 100, unitCost: 90, quantity: 1 });
+    expect(result.margin).toBeCloseTo(10);
+    expect(result.status).toBe('low');
+  });
+
+  it('sem venda usa o preço de tabela e deixa a base clara', () => {
+    const result = analyzeProduct({ listPrice: 80, averageSoldPrice: null, unitCost: 40, quantity: 0 });
+    expect(result.hasSale).toBe(false);
+    expect(result.basePrice).toBe(80);
+    expect(result.baseLabel).toContain('tabela');
+    expect(result.margin).toBeCloseTo(50);
+    expect(result.alert).toContain('Sem vendas');
+  });
+
+  it('sem custo cadastrado não calcula margem', () => {
+    const result = analyzeProduct({ listPrice: 80, averageSoldPrice: 80, unitCost: null, quantity: 3 });
+    expect(result.hasCost).toBe(false);
+    expect(result.margin).toBeNull();
+    expect(result.status).toBe('missing-cost');
+  });
+
+  it('usa o unit_cost da ficha vigente, não o objeto da ficha', () => {
+    const versions = [{ product_id: 'p1', effective_from: '2026-01-01', unit_cost: 30 }];
+    const cost = getEffectiveCost(versions, 'p1', '2026-02-01');
+    const result = analyzeProduct({ listPrice: 60, averageSoldPrice: 60, unitCost: cost?.unit_cost, quantity: 1 });
+    expect(result.hasCost).toBe(true);
+    expect(result.margin).toBeCloseTo(50);
+  });
+});
+
+describe('getResultStatus', () => {
+  it('classifica lucro, prejuízo e zero', () => {
+    expect(getResultStatus(100).status).toBe('positive');
+    expect(getResultStatus(-50).status).toBe('negative');
+    expect(getResultStatus(0).status).toBe('neutral');
   });
 });

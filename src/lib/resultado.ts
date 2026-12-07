@@ -44,3 +44,42 @@ export function getEffectiveCost(versions, productId, date) {
     .filter(item => item.product_id === productId && item.effective_from <= date)
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from))[0] || null;
 }
+
+// Análise produção x venda de um produto. `unitCost` é o unit_cost da ficha
+// vigente (número), nunca o objeto da ficha. Sem venda, a base é o preço de
+// tabela e isso fica explícito em `baseLabel`/`hasSale`.
+export function analyzeProduct({ listPrice = 0, averageSoldPrice = null, unitCost = null, quantity = 0 } = {}) {
+  const tablePrice = Number(listPrice || 0);
+  const soldPrice = averageSoldPrice == null ? null : Number(averageSoldPrice);
+  const hasSale = Number(quantity || 0) > 0 && soldPrice != null && Number.isFinite(soldPrice) && soldPrice > 0;
+  const hasCost = unitCost != null && Number.isFinite(Number(unitCost)) && Number(unitCost) >= 0;
+  const cost = hasCost ? Number(unitCost) : null;
+  const basePrice = hasSale ? soldPrice : (tablePrice > 0 ? tablePrice : null);
+  const baseLabel = hasSale ? 'preço médio vendido' : (basePrice != null ? 'preço de tabela (sem vendas)' : null);
+
+  if (!hasCost) {
+    return { hasCost, hasSale, unitCost: null, basePrice, baseLabel, unitProfit: null, margin: null, status: 'missing-cost', alert: 'Custo não cadastrado' };
+  }
+  if (basePrice == null) {
+    return { hasCost, hasSale, unitCost: cost, basePrice: null, baseLabel: null, unitProfit: null, margin: null, status: 'no-sale', alert: 'Sem vendas e sem preço de tabela para calcular margem' };
+  }
+
+  const unitProfit = basePrice - cost;
+  const margin = unitProfit / basePrice * 100;
+  const status = margin < 0 ? 'negative' : margin < 20 ? 'low' : 'healthy';
+  const marginAlert = status === 'negative'
+    ? 'Margem negativa — produzindo no prejuízo'
+    : status === 'low' ? 'Margem baixa (abaixo de 20%)' : 'Margem saudável';
+  return {
+    hasCost, hasSale, unitCost: cost, basePrice, baseLabel, unitProfit, margin, status,
+    alert: hasSale ? marginAlert : `Sem vendas ainda — pela tabela: ${marginAlert.toLowerCase()}`,
+  };
+}
+
+// Selo positivo/negativo do resultado da empresa (mês ou acumulado).
+export function getResultStatus(netProfit) {
+  const value = Number(netProfit || 0);
+  if (value > 0) return { status: 'positive', label: 'Empresa positiva' };
+  if (value < 0) return { status: 'negative', label: 'Empresa negativa' };
+  return { status: 'neutral', label: 'Empresa no zero a zero' };
+}

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, BarChart3, Boxes, CalendarDays, CircleAlert, CircleDollarSign, Coins, Package, Plus, Printer, PackagePlus, RefreshCw, Save, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowLeft, BarChart3, Boxes, CalendarDays, CircleAlert, CircleDollarSign, Coins, Package, Pencil, Plus, Printer, PackagePlus, RefreshCw, Save, TrendingDown, TrendingUp, Wallet, X } from 'lucide-react';
 import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
-import { calculateFinancialSummary, getEffectiveCost, money, monthKey } from '../../lib/resultado.ts';
+import { analyzeProduct, calculateFinancialSummary, getEffectiveCost, getResultStatus, money, monthKey } from '../../lib/resultado.ts';
+import { calculateProductionUnitCost } from '../../lib/production.js';
 import '../../styles/resultado.css';
 
 const today = () => {
@@ -18,13 +19,30 @@ function Metric({ icon: Icon, label, value, detail }) {
   return <article className="resultado-metric"><span className="resultado-metric-icon"><Icon size={18}/></span><small>{label}</small><strong>{value}</strong>{detail && <em>{detail}</em>}</article>;
 }
 
+const percentLabel = value => value == null ? '—' : value.toFixed(1).replace('.', ',') + '%';
+
+// Selo claro de empresa positiva/negativa a partir do lucro líquido.
+function ResultBanner({ title, summary }) {
+  const result = getResultStatus(summary.netProfit);
+  const Icon = result.status === 'negative' ? TrendingDown : TrendingUp;
+  return <section className={'resultado-result-banner ' + result.status} aria-label={title}>
+    <div><span className={'resultado-badge ' + result.status}><Icon size={13}/> {result.label}</span>
+      <small>{title} · lucro líquido após custo de produção, taxas, frete e despesas operacionais</small></div>
+    <div><strong>{money(summary.netProfit)}</strong><small>Margem líquida {percentLabel(summary.margin)} sobre {money(summary.revenue)} de faturamento</small></div>
+  </section>;
+}
+
 export default function ResultadoPage() {
   const [products, setProducts] = useState([]);
   const [costs, setCosts] = useState([]);
   const [sales, setSales] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [batches, setBatches] = useState([]);
+  const [productionProfiles, setProductionProfiles] = useState([]);
+  const [printers, setPrinters] = useState([]);
+  const [filaments, setFilaments] = useState([]);
   const [costForm, setCostForm] = useState(blankCost);
+  const [editingCostId, setEditingCostId] = useState(null);
   const [expenseForm, setExpenseForm] = useState(blankExpense);
   const [month, setMonth] = useState(currentMonth);
   const [tab, setTab] = useState('overview');
@@ -37,7 +55,7 @@ export default function ResultadoPage() {
   const loadData = useCallback(async () => {
     setLoading(true); setError('');
     const results = await Promise.all([
-      supabase.from('products').select('id,name,price,price_mode').order('name'),
+      supabase.from('products').select('id,name,price,price_mode,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
       supabase.from('product_cost_versions').select('*').order('effective_from', { ascending: false }),
       supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot)').order('sold_at', { ascending: false }).limit(1500),
       supabase.from('can_expenses').select('id,title,category,supplier,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type,description').order('purchase_date', { ascending: false }).limit(1500),
@@ -51,6 +69,18 @@ export default function ResultadoPage() {
       setSales(results[2].data || []);
       setExpenses(results[3].data || []);
       setBatches(results[4].data || []);
+    }
+    // Dados da ficha automática são opcionais aqui: se a migration de
+    // produção ainda não foi aplicada, a análise usa só a ficha manual.
+    const automatic = await Promise.all([
+      supabase.from('product_production_profiles').select('*').order('effective_from', { ascending: false }),
+      supabase.from('printers').select('*'),
+      supabase.from('filament_types').select('*')
+    ]);
+    if (!automatic.some(result => result.error)) {
+      setProductionProfiles(automatic[0].data || []);
+      setPrinters(automatic[1].data || []);
+      setFilaments(automatic[2].data || []);
     }
     setLoading(false);
   }, []);
@@ -78,6 +108,26 @@ export default function ResultadoPage() {
     });
     return [...map.values()].map(row => ({ ...row, profit: row.revenue - row.cost })).sort((a, b) => b.revenue - a.revenue);
   }, [monthItems]);
+  // Mesma precedência do banco (calc_product_unit_cost): ficha automática
+  // padrão vigente primeiro; ficha manual só como reserva.
+  const resolveUnitCost = useCallback(product => {
+    const profile = productionProfiles
+      .filter(item => item.product_id === product.id && item.active !== false && item.is_default && item.effective_from <= today())
+      .sort((a, b) => String(b.effective_from).localeCompare(String(a.effective_from)))[0];
+    if (profile) {
+      const details = Array.isArray(product.product_print_details) ? product.product_print_details[0] : product.product_print_details;
+      const automatic = calculateProductionUnitCost({
+        details,
+        profile,
+        printer: printers.find(item => item.id === profile.printer_id),
+        filament: filaments.find(item => item.id === profile.filament_type_id)
+      });
+      if (automatic) return { unitCost: automatic.unitCost, source: 'automático (impressora + filamento)' };
+    }
+    const manual = getEffectiveCost(costs, product.id, today());
+    return manual ? { unitCost: manual.unit_cost, source: 'manual' } : { unitCost: null, source: null };
+  }, [productionProfiles, printers, filaments, costs]);
+
   const investmentExpenses = expenses.filter(item => item.expense_type === 'investment');
   const operationalExpenses = expenses.filter(item => item.expense_type !== 'investment');
 
@@ -98,8 +148,21 @@ export default function ResultadoPage() {
     };
     const { error: saveError } = await supabase.from('product_cost_versions').upsert(payload, { onConflict: 'product_id,effective_from' });
     if (saveError) setError('Não foi possível salvar o custo. ' + saveError.message);
-    else { setCostForm(blankCost()); await loadData(); setNotice('Ficha de custo salva. O preço de venda não foi alterado.'); }
+    else { const wasEditing = Boolean(editingCostId); setCostForm(blankCost()); setEditingCostId(null); await loadData(); setNotice(wasEditing ? 'Ficha de custo atualizada. Vendas antigas mantêm o custo histórico já gravado.' : 'Ficha de custo salva. O preço de venda não foi alterado.'); }
     setBusy(false);
+  }
+
+  // Editar preenche o formulário: salvar na mesma vigência corrige aquela
+  // ficha; trocar a vigência cria uma nova e preserva o histórico anterior.
+  function editCost(cost) {
+    setEditingCostId(cost.id); setError(''); setNotice('');
+    setCostForm({
+      product_id: cost.product_id, effective_from: String(cost.effective_from).slice(0, 10),
+      filament_cost: String(cost.filament_cost ?? ''), packaging_cost: String(cost.packaging_cost ?? ''),
+      glue_cost: String(cost.glue_cost ?? ''), energy_cost: String(cost.energy_cost ?? ''),
+      other_cost: String(cost.other_cost ?? ''), notes: cost.notes || ''
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function saveExpense(event) {
@@ -189,6 +252,7 @@ export default function ResultadoPage() {
             <Metric icon={TrendingUp} label="Lucro líquido estimado" value={money(monthSummary.netProfit)} detail={'Margem ' + monthSummary.margin.toFixed(1).replace('.', ',') + '% · após despesas'}/>
             <Metric icon={Wallet} label="Caixa após pagamentos" value={money(monthSummary.cashBalance)} detail="Receita líquida menos valores pagos"/>
           </section>
+          <ResultBanner title="Resultado do mês" summary={monthSummary}/>
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">CONTROLE DE FABRICAÇÃO</span><h2>Produção do <em>mês.</em></h2><p>Estes valores mostram o que foi fabricado e o custo histórico dos lotes. Não são somados novamente ao lucro: o custo entra no resultado quando a unidade é vendida.</p></div><button className="button button-outline" type="button" onClick={() => navigate("/adm/producao/lotes")}>Ver lotes e registrar</button></div>
             <div className="resultado-investment-stats"><div><small>Unidades produzidas</small><strong>{monthProducedUnits}</strong></div><div><small>Custo dos lotes produzidos</small><strong>{money(monthProducedCost)}</strong></div><div><small>Lotes concluídos</small><strong>{monthBatches.length}</strong></div></div>
@@ -205,13 +269,14 @@ export default function ResultadoPage() {
           </section>
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">HISTÓRICO</span><h2>Visão <em>acumulada.</em></h2></div><button className="button button-outline" onClick={backfillCosts} disabled={busy}>Preencher custos das vendas antigas</button></div>
-            <div className="resultado-investment-stats"><div><small>Receita líquida</small><strong>{money(totalSummary.revenue - totalSummary.fees - totalSummary.shipping)}</strong></div><div><small>Lucro líquido acumulado</small><strong>{money(totalSummary.netProfit)}</strong></div><div><small>Itens sem custo histórico</small><strong>{totalSummary.missingCostItems}</strong></div></div>
+            <ResultBanner title="Resultado acumulado" summary={totalSummary}/>
+            <div className="resultado-investment-stats"><div><small>Receita líquida</small><strong>{money(totalSummary.revenue - totalSummary.fees - totalSummary.shipping)}</strong></div><div><small>Lucro líquido acumulado</small><strong>{money(totalSummary.netProfit)}</strong></div><div><small>Margem líquida acumulada</small><strong>{percentLabel(totalSummary.margin)}</strong></div><div><small>Itens sem custo histórico</small><strong>{totalSummary.missingCostItems}</strong></div></div>
           </section>
         </>}
 
         {tab === 'costs' && <>
           <section className="resultado-panel">
-            <div className="resultado-panel-heading"><div><span className="eyebrow">FICHA DE CUSTO</span><h2>Quanto custa <em>produzir?</em></h2><p>Use esta ficha apenas para custos manuais. Se o produto já tem uma ficha automática em Configuração de Produção, não informe o filamento novamente: isso duplicaria o custo. A vigência define a partir de quando este custo vale.</p></div></div>
+            <div className="resultado-panel-heading"><div><span className="eyebrow">FICHA DE CUSTO</span><h2>{editingCostId ? 'Editar custo de' : 'Quanto custa'} <em>produzir?</em></h2><p>O custo de cada produto é <strong>automático ou manual, nunca os dois</strong>. Automático: impressora + filamento em Configuração de Produção. Manual: esta ficha. Se o produto já tem ficha automática, não informe o filamento aqui de novo, isso duplicaria o custo. A vigência define a partir de quando este custo vale; editar com uma vigência nova preserva o histórico das vendas antigas.</p></div></div>
             <form className="resultado-form" onSubmit={saveCost}>
               <label className="full">Produto<select value={costForm.product_id} onChange={e => setCostForm(current => ({ ...current, product_id: e.target.value }))} required><option value="">Selecione um produto</option>{products.map(product => <option value={product.id} key={product.id}>{product.name}</option>)}</select></label>
               <label>Vigência a partir de<input type="month" value={costForm.effective_from.slice(0, 7)} onChange={e => setCostForm(current => ({ ...current, effective_from: e.target.value + '-01' }))} required/></label>
@@ -222,28 +287,29 @@ export default function ResultadoPage() {
               <label>Outros custos variáveis (R$)<input type="number" min="0" step="0.0001" value={costForm.other_cost} onChange={e => setCostForm(current => ({ ...current, other_cost: e.target.value }))} placeholder="0,00"/></label>
               <label className="full">Observações<input value={costForm.notes} onChange={e => setCostForm(current => ({ ...current, notes: e.target.value }))} placeholder="Ex.: embalagem reforçada, acabamento manual..."/></label>
               <div className="resultado-cost-preview"><small>Custo unitário calculado</small><strong>{money(['filament_cost','packaging_cost','glue_cost','energy_cost','other_cost'].reduce((sum,key) => sum + Number(costForm[key] || 0), 0))}</strong></div>
-              <button className="button button-primary" type="submit" disabled={busy}><Save size={16}/> Salvar ficha de custo</button>
+              <button className="button button-primary" type="submit" disabled={busy}><Save size={16}/> {editingCostId ? 'Salvar edição da ficha' : 'Salvar ficha de custo'}</button>
+              {editingCostId && <button className="button button-outline" type="button" disabled={busy} onClick={() => { setEditingCostId(null); setCostForm(blankCost()); }}><X size={16}/> Cancelar edição</button>}
             </form>
           </section>
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">CUSTOS VIGENTES E HISTÓRICOS</span><h2>Fichas por <em>produto.</em></h2></div></div>
-            {costs.length ? <div className="resultado-cost-list">{costs.map(cost => <article key={cost.id}><div><strong>{products.find(p => p.id === cost.product_id)?.name || 'Produto removido'}</strong><small>Vigente desde {dateLabel(cost.effective_from)}</small><small>Filamento {money(cost.filament_cost)} · Embalagem {money(cost.packaging_cost)} · Cola {money(cost.glue_cost)} · Energia {money(cost.energy_cost)} · Outros {money(cost.other_cost)}</small></div><b>{money(cost.unit_cost)}</b></article>)}</div> : <div className="empty-state">Nenhuma ficha de custo cadastrada.</div>}
+            {costs.length ? <div className="resultado-cost-list">{costs.map(cost => <article key={cost.id}><div><strong>{products.find(p => p.id === cost.product_id)?.name || 'Produto removido'}</strong><small>Vigente desde {dateLabel(cost.effective_from)}</small><small>Filamento {money(cost.filament_cost)} · Embalagem {money(cost.packaging_cost)} · Cola {money(cost.glue_cost)} · Energia {money(cost.energy_cost)} · Outros {money(cost.other_cost)}</small></div><div className="resultado-row-actions"><b>{money(cost.unit_cost)}</b><button type="button" className="button button-outline" disabled={busy} onClick={() => editCost(cost)}><Pencil size={14}/> Editar</button></div></article>)}</div> : <div className="empty-state">Nenhuma ficha de custo cadastrada.</div>}
           </section>
         </>}
 
         {tab === 'analysis' && <section className="resultado-panel">
-          <div className="resultado-panel-heading"><div><span className="eyebrow">RENTABILIDADE</span><h2>Análise por <em>produto.</em></h2><p>Preço de tabela, preço médio efetivamente vendido, margem e alertas. Produtos sem custo completo ficam sinalizados e não entram no cálculo de margem.</p></div></div>
+          <div className="resultado-panel-heading"><div><span className="eyebrow">RENTABILIDADE</span><h2>Produção x <em>venda.</em></h2><p>Custo de produção unitário da ficha vigente ao lado do preço de tabela e do preço médio efetivamente vendido. O lucro por unidade e a margem usam o preço médio vendido; sem vendas, usam o preço de tabela e isso fica indicado. Produto sem custo fica sinalizado e não entra no cálculo de margem.</p></div></div>
           <div className="resultado-cost-list">{products.map(product => {
             const items = allItems.filter(item => item.product_id === product.id);
             const quantity = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
             const soldRevenue = items.reduce((sum, item) => sum + Number(item.line_total ?? (Number(item.quantity || 0) * Number(item.unit_price || 0))), 0);
             const averageSoldPrice = quantity > 0 ? soldRevenue / quantity : null;
-            const unitCost = getEffectiveCost(costs, product.id, today());
-            const hasCost = Number.isFinite(Number(unitCost)) && unitCost !== null && Number(unitCost) >= 0;
-            const margin = hasCost && averageSoldPrice !== null && averageSoldPrice > 0 ? ((averageSoldPrice - Number(unitCost)) / averageSoldPrice) * 100 : null;
-            const listPrice = Number(product.price || 0);
-            const alert = !hasCost ? 'Custo não cadastrado' : margin === null ? 'Sem vendas para calcular margem' : margin < 20 ? 'Margem baixa (abaixo de 20%)' : 'Margem saudável';
-            return <article key={product.id}><div><strong>{product.name}</strong><small>Preço de tabela: {money(listPrice)} · Preço médio vendido: {averageSoldPrice === null ? 'Sem vendas' : money(averageSoldPrice)} · {quantity} unidade(s)</small><small>{alert}{margin === null ? '' : ' · Margem ' + margin.toFixed(1).replace('.', ',') + '%'}</small></div><b>{hasCost ? money(Number(unitCost)) + ' / un.' : 'Custo pendente'}</b></article>;
+            const resolvedCost = resolveUnitCost(product);
+            const analysis = analyzeProduct({ listPrice: product.price, averageSoldPrice, unitCost: resolvedCost.unitCost, quantity });
+            return <article key={product.id}><div><strong>{product.name}</strong>
+              <small>Custo de produção: {analysis.hasCost ? money(analysis.unitCost) + ' / un. (' + resolvedCost.source + ')' : 'não cadastrado'} · Preço de tabela: {money(product.price)} · Preço médio vendido: {averageSoldPrice === null ? 'sem vendas' : money(averageSoldPrice)} · {quantity} unidade(s) vendida(s)</small>
+              <small>{analysis.unitProfit === null ? analysis.alert : 'Lucro por unidade (' + analysis.baseLabel + '): ' + money(analysis.unitProfit) + ' · Margem ' + percentLabel(analysis.margin) + ' · ' + analysis.alert}</small></div>
+              <span className={'resultado-badge ' + analysis.status}>{analysis.status === 'negative' ? 'Negativo' : analysis.status === 'low' ? 'Margem baixa' : analysis.status === 'healthy' ? 'Saudável' : analysis.status === 'missing-cost' ? 'Sem custo' : 'Sem venda'}</span></article>;
           })}</div>
         </section>}
         {tab === 'expenses' && <>

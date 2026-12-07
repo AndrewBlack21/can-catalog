@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Cpu, Plus, Save, Settings2, Trash2, Power } from 'lucide-react';
+import { ArrowLeft, Cpu, Pencil, Plus, Save, Settings2, Trash2, Power, Sparkles, X } from 'lucide-react';
 import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
 import { calculateProductionUnitCost } from '../../lib/production.js';
@@ -19,6 +19,8 @@ export default function ProductionSettingsPage() {
   const [profiles, setProfiles] = useState([]);
   const [printerForm, setPrinterForm] = useState(blankPrinter);
   const [profileForm, setProfileForm] = useState(blankProfile);
+  const [editingPrinterId, setEditingPrinterId] = useState(null);
+  const [editingProfileId, setEditingProfileId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -56,9 +58,11 @@ export default function ProductionSettingsPage() {
     if (!payload.name || Object.entries(payload).some(([key, value]) => ['power_watts','kwh_price','machine_hour_cost'].includes(key) && (!Number.isFinite(value) || value < 0))) {
       setError('Informe o nome e valores válidos para a impressora.'); setBusy(false); return;
     }
-    const { error: saveError } = await supabase.from('printers').insert(payload);
+    const { error: saveError } = editingPrinterId
+      ? await supabase.from('printers').update(payload).eq('id', editingPrinterId)
+      : await supabase.from('printers').insert(payload);
     if (saveError) setError('Não foi possível salvar a impressora: ' + saveError.message);
-    else { setPrinterForm(blankPrinter()); await loadData(); setNotice('Impressora cadastrada.'); }
+    else { const wasEditing = Boolean(editingPrinterId); setPrinterForm(blankPrinter()); setEditingPrinterId(null); await loadData(); setNotice(wasEditing ? 'Impressora atualizada. Custos já gravados nas vendas não mudam.' : 'Impressora cadastrada.'); }
     setBusy(false);
   }
 
@@ -83,7 +87,66 @@ export default function ProductionSettingsPage() {
     }
     const { error: saveError } = await supabase.from('product_production_profiles').upsert(payload, { onConflict: 'product_id,printer_id,effective_from' });
     if (saveError) setError('Não foi possível salvar a ficha automática: ' + saveError.message);
-    else { setProfileForm(blankProfile()); await loadData(); setNotice('Ficha automática salva. Novas vendas usarão o custo vigente.'); }
+    else { const wasEditing = Boolean(editingProfileId); setProfileForm(current => ({ ...blankProfile(), printer_id: current.printer_id, filament_type_id: current.filament_type_id })); setEditingProfileId(null); await loadData(); setNotice(wasEditing ? 'Ficha automática atualizada. Vendas antigas mantêm o custo histórico já gravado.' : 'Ficha automática salva. Novas vendas usarão o custo vigente.'); }
+    setBusy(false);
+  }
+
+  function editPrinter(printer) {
+    setEditingPrinterId(printer.id); setError(''); setNotice('');
+    setPrinterForm({
+      name: printer.name || '', printer_type: printer.printer_type || 'FDM', brand: printer.brand || '',
+      model: printer.model || '', power_watts: String(printer.power_watts ?? ''), kwh_price: String(printer.kwh_price ?? ''),
+      machine_hour_cost: String(printer.machine_hour_cost ?? ''), notes: printer.notes || ''
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // Editar preenche o formulário: salvar na mesma vigência corrige o perfil;
+  // trocar a vigência cria um novo e preserva o histórico anterior.
+  function editProfile(profile) {
+    setEditingProfileId(profile.id); setError(''); setNotice('');
+    setProfileForm({
+      product_id: profile.product_id, printer_id: profile.printer_id, filament_type_id: profile.filament_type_id,
+      effective_from: String(profile.effective_from).slice(0, 10), waste_percent: String(profile.waste_percent ?? '5'),
+      packaging_cost: String(profile.packaging_cost ?? '0'), glue_cost: String(profile.glue_cost ?? '0'),
+      other_cost: String(profile.other_cost ?? '0'), labor_minutes: String(profile.labor_minutes ?? '0'),
+      labor_hour_cost: String(profile.labor_hour_cost ?? '0'), is_default: Boolean(profile.is_default), notes: profile.notes || ''
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  const hasPrintDetails = product => {
+    const details = detailsOf(product);
+    return Boolean(details && Number(details.filament_weight_g) > 0 && (Number(details.print_time_hours) > 0 || Number(details.print_time_minutes) > 0));
+  };
+  const productsWithoutDefaultProfile = products.filter(product =>
+    !profiles.some(profile => profile.product_id === product.id && profile.is_default && profile.active !== false));
+  const bulkCandidates = productsWithoutDefaultProfile.filter(hasPrintDetails);
+  const bulkIgnored = productsWithoutDefaultProfile.length - bulkCandidates.length;
+
+  async function applyDefaultProfiles() {
+    const printer = printers.find(item => item.id === profileForm.printer_id && item.active) || printers.find(item => item.active);
+    const filament = filaments.find(item => item.id === profileForm.filament_type_id) || filaments[0];
+    if (!printer || !filament) { setError('Cadastre uma impressora ativa e um filamento antes de aplicar o padrão.'); return; }
+    if (!bulkCandidates.length) { setNotice('Nenhum produto sem ficha padrão com peso e tempo de impressão. ' + bulkIgnored + ' produto(s) ignorado(s) por falta de peso/tempo.'); return; }
+    const numeric = ['waste_percent','packaging_cost','glue_cost','other_cost','labor_minutes','labor_hour_cost'];
+    if (numeric.some(key => !Number.isFinite(Number(profileForm[key])) || Number(profileForm[key]) < 0)) {
+      setError('Confira os custos adicionais do formulário antes de aplicar o padrão.'); return;
+    }
+    if (!window.confirm('Criar ficha automática padrão para ' + bulkCandidates.length + ' produto(s), usando ' + printer.name + ' e ' + filament.name + '? ' + bulkIgnored + ' produto(s) sem peso/tempo serão ignorados. Perfis existentes não são duplicados.')) return;
+    setBusy(true); setError(''); setNotice('');
+    const payload = bulkCandidates.map(product => ({
+      product_id: product.id, printer_id: printer.id, filament_type_id: filament.id,
+      effective_from: profileForm.effective_from || monthStart(),
+      waste_percent: Number(profileForm.waste_percent || 5), packaging_cost: Number(profileForm.packaging_cost || 0),
+      glue_cost: Number(profileForm.glue_cost || 0), other_cost: Number(profileForm.other_cost || 0),
+      labor_minutes: Number(profileForm.labor_minutes || 0), labor_hour_cost: Number(profileForm.labor_hour_cost || 0),
+      is_default: true, notes: profileForm.notes.trim() || null, active: true
+    }));
+    const { error: saveError } = await supabase.from('product_production_profiles')
+      .upsert(payload, { onConflict: 'product_id,printer_id,effective_from' });
+    if (saveError) setError('Não foi possível aplicar o padrão: ' + saveError.message);
+    else { await loadData(); setNotice(payload.length + ' ficha(s) automática(s) criada(s). ' + bulkIgnored + ' produto(s) ignorado(s) por falta de peso/tempo de impressão.'); }
     setBusy(false);
   }
 
@@ -146,9 +209,10 @@ export default function ProductionSettingsPage() {
           <label>Tarifa de energia (R$/kWh)<input type="number" min="0" step="0.0001" required value={printerForm.kwh_price} onChange={e => setPrinterForm(v => ({ ...v, kwh_price: e.target.value }))}/></label>
           <label>Reserva de manutenção/depreciação (R$/h)<input type="number" min="0" step="0.0001" required value={printerForm.machine_hour_cost} onChange={e => setPrinterForm(v => ({ ...v, machine_hour_cost: e.target.value }))}/></label>
           <label className="full">Observações<input value={printerForm.notes} onChange={e => setPrinterForm(v => ({ ...v, notes: e.target.value }))} placeholder="Opcional"/></label>
-          <button className="button button-primary" disabled={busy}><Plus size={16}/> Cadastrar impressora</button>
+          <button className="button button-primary" disabled={busy}>{editingPrinterId ? <><Save size={16}/> Salvar edição da impressora</> : <><Plus size={16}/> Cadastrar impressora</>}</button>
+          {editingPrinterId && <button className="button button-outline" type="button" disabled={busy} onClick={() => { setEditingPrinterId(null); setPrinterForm(blankPrinter()); }}><X size={16}/> Cancelar edição</button>}
         </form>
-        {printers.length > 0 && <div className="resultado-cost-list">{printers.map(printer => <article key={printer.id}><div><strong>{printer.brand ? printer.brand + ' · ' : ''}{printer.model || printer.name} · {printer.printer_type || 'FDM'}</strong><small>{printer.power_watts} W · {money(printer.kwh_price)}/kWh · {money(printer.machine_hour_cost)}/hora · {printer.active ? 'Ativa' : 'Inativa'}</small></div><button type="button" className="button button-outline" disabled={busy} onClick={() => void togglePrinter(printer)}><Power size={14}/>{printer.active ? 'Desativar' : 'Reativar'}</button></article>)}</div>}
+        {printers.length > 0 && <div className="resultado-cost-list">{printers.map(printer => <article key={printer.id}><div><strong>{printer.brand ? printer.brand + ' · ' : ''}{printer.model || printer.name} · {printer.printer_type || 'FDM'}</strong><small>{printer.name} · {printer.power_watts} W · {money(printer.kwh_price)}/kWh · {money(printer.machine_hour_cost)}/hora · {printer.active ? 'Ativa' : 'Inativa'}</small></div><div className="resultado-row-actions"><button type="button" className="button button-outline" disabled={busy} onClick={() => editPrinter(printer)}><Pencil size={14}/> Editar</button><button type="button" className="button button-outline" disabled={busy} onClick={() => void togglePrinter(printer)}><Power size={14}/>{printer.active ? 'Desativar' : 'Reativar'}</button></div></article>)}</div>}
       </section>
       <section className="resultado-panel">
         <div className="resultado-panel-heading"><div><span className="eyebrow">FICHA TÉCNICA AUTOMÁTICA</span><h2>Vincular produto e <em>máquina.</em></h2><p>O peso e o tempo vêm do cadastro do produto. O custo é calculado com a bobina e a impressora selecionadas.</p></div></div>
@@ -167,14 +231,19 @@ export default function ProductionSettingsPage() {
           {selectedDetails && <div className="resultado-cost-preview full"><small>Dados do cadastro do produto</small><strong>{selectedDetails.filament_weight_g || 0} g · {Number(selectedDetails.print_time_hours || 0) + Number(selectedDetails.print_time_minutes || 0) / 60} h de impressão</strong></div>}
           {estimate != null && <div className="resultado-cost-preview full"><small>Estimativa local por peça (o banco confirma o custo ao salvar)</small><strong>{money(estimate)}</strong></div>}
           <label className="full">Observações<input value={profileForm.notes} onChange={e => setProfileForm(v => ({ ...v, notes: e.target.value }))} placeholder="Ex.: perfil de qualidade, bico ou acabamento"/></label>
-          <button className="button button-primary" disabled={busy || !printers.length || !filaments.length}><Save size={16}/> Salvar ficha de produção</button>
+          <button className="button button-primary" disabled={busy || !printers.length || !filaments.length}><Save size={16}/> {editingProfileId ? 'Salvar edição da ficha' : 'Salvar ficha de produção'}</button>
+          {editingProfileId && <button className="button button-outline" type="button" disabled={busy} onClick={() => { setEditingProfileId(null); setProfileForm(current => ({ ...blankProfile(), printer_id: current.printer_id, filament_type_id: current.filament_type_id })); }}><X size={16}/> Cancelar edição</button>}
         </form>
+        <div className="resultado-cost-preview full" style={{ marginTop: 14 }}>
+          <small>Automatização: usa a impressora e o filamento selecionados acima (ou os primeiros ativos) e os custos adicionais do formulário. {bulkCandidates.length} produto(s) sem ficha padrão com peso/tempo serão criados; {bulkIgnored} sem peso/tempo serão ignorados.</small>
+          <button className="button button-outline" type="button" disabled={busy || loading || !printers.some(item => item.active) || !filaments.length} onClick={() => void applyDefaultProfiles()}><Sparkles size={16}/> Aplicar padrão aos produtos sem ficha ({bulkCandidates.length})</button>
+        </div>
         {!printers.length && <div className="empty-state">Cadastre uma impressora acima para configurar os custos automáticos.</div>}
         {!filaments.length && <div className="empty-state">Cadastre um filamento na Calculadora de custo 3D antes de montar a ficha.</div>}
       </section>
       <section className="resultado-panel">
         <div className="resultado-panel-heading"><div><span className="eyebrow">HISTÓRICO DE CONFIGURAÇÕES</span><h2>Perfis de <em>produção.</em></h2><p>Alterações futuras criam uma nova vigência e não reescrevem os custos das vendas antigas.</p></div></div>
-        {profiles.length ? <div className="resultado-cost-list">{profiles.map(profile => <article key={profile.id}><div><strong>{profile.products?.name || 'Produto'} · {profile.printers?.name || 'Impressora'}</strong><small>{profile.filament_types?.name || 'Filamento'} · Vigente desde {new Date(profile.effective_from + 'T12:00:00').toLocaleDateString('pt-BR')} · Desperdício {profile.waste_percent}% · {profile.is_default ? 'Padrão' : 'Alternativa'}</small></div><button type="button" className="admin-delete-button" aria-label="Remover perfil de produção" title="Remover perfil" disabled={busy} onClick={() => void removeProfile(profile)}><Trash2 size={15}/></button></article>)}</div> : <div className="empty-state">Nenhuma ficha automática cadastrada.</div>}
+        {profiles.length ? <div className="resultado-cost-list">{profiles.map(profile => <article key={profile.id}><div><strong>{profile.products?.name || 'Produto'} · {profile.printers?.name || 'Impressora'}</strong><small>{profile.filament_types?.name || 'Filamento'} · Vigente desde {new Date(profile.effective_from + 'T12:00:00').toLocaleDateString('pt-BR')} · Desperdício {profile.waste_percent}% · {profile.is_default ? 'Padrão' : 'Alternativa'}</small></div><div className="resultado-row-actions"><button type="button" className="button button-outline" disabled={busy} onClick={() => editProfile(profile)}><Pencil size={14}/> Editar</button><button type="button" className="admin-delete-button" aria-label="Remover perfil de produção" title="Remover perfil" disabled={busy} onClick={() => void removeProfile(profile)}><Trash2 size={15}/></button></div></article>)}</div> : <div className="empty-state">Nenhuma ficha automática cadastrada.</div>}
       </section>
       <section className="resultado-panel">
         <div className="resultado-panel-heading"><div><span className="eyebrow">PRÓXIMO PASSO</span><h2>Dados completos do <em>produto.</em></h2><p>Para calcular corretamente, mantenha o peso e o tempo de impressão atualizados em cada produto e o preço real de cada bobina no cadastro de filamentos.</p></div></div>
