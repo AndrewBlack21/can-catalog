@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ClipboardList, PackageCheck, Plus, RefreshCw, XCircle } from 'lucide-react';
 import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
-import { calculateProductionUnitCost } from '../../lib/production.js';
 import { money } from '../../lib/resultado.ts';
 import '../../styles/resultado.css';
 
@@ -21,6 +20,8 @@ export default function ProductionBatchesPage() {
   const [products, setProducts] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [batches, setBatches] = useState([]);
+  const [estimate, setEstimate] = useState(null);
+  const [estimateLoading, setEstimateLoading] = useState(false);
   const [form, setForm] = useState(blankForm);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -53,15 +54,41 @@ export default function ProductionBatchesPage() {
   const selectedDetails = detailsOf(selectedProduct);
   const productProfiles = profiles.filter(profile => profile.product_id === form.product_id && profile.effective_from <= form.produced_at && profile.printers?.active !== false && profile.filament_types?.active !== false);
   const selectedProfile = productProfiles.find(profile => profile.id === form.profile_id) || null;
-  const estimate = useMemo(() => {
-    if (!selectedProfile) return null;
-    return calculateProductionUnitCost({
-      details: selectedDetails,
-      profile: selectedProfile,
-      printer: selectedProfile.printers,
-      filament: selectedProfile.filament_types,
+  useEffect(() => {
+    let cancelled = false;
+    setEstimate(null);
+    if (!selectedProduct || !selectedProfile || !form.produced_at) return;
+    setEstimateLoading(true);
+    supabase.rpc('calc_product_unit_cost_details', {
+      p_product_id: selectedProduct.id,
+      p_effective_date: form.produced_at,
+      p_profile_id: selectedProfile.id,
+    }).then(({ data, error: rpcError }) => {
+      if (cancelled) return;
+      if (rpcError) {
+        setError('Não foi possível calcular o custo no banco: ' + rpcError.message);
+        setEstimate(null);
+      } else if (data) {
+        const costs = data.costs || {};
+        setEstimate({
+          unitCost: Number(data.unit_cost),
+          gramsWithWaste: Number(data.filament_weight_g),
+          printMinutes: Number(data.print_time_minutes),
+          wastePercent: Number(data.waste_percent || 0),
+          costs: {
+            filament: Number(costs.filament || 0), energy: Number(costs.energy || 0),
+            machine: Number(costs.machine || 0), labor: Number(costs.labor || 0),
+            packaging: Number(costs.packaging || 0), glue: Number(costs.glue || 0),
+            other: Number(costs.other || 0),
+          },
+        });
+      } else {
+        setError('Não há custo válido para esta ficha e data de produção.');
+      }
+      setEstimateLoading(false);
     });
-  }, [selectedDetails, selectedProfile]);
+    return () => { cancelled = true; };
+  }, [selectedProduct?.id, selectedProfile?.id, form.produced_at]);
 
   const quantity = Math.max(0, Number(form.quantity) || 0);
   const totalEstimate = estimate && quantity > 0 ? estimate.unitCost * quantity : null;
@@ -95,28 +122,12 @@ export default function ProductionBatchesPage() {
       return;
     }
 
-    const costs = estimate.costs;
     const payload = {
       product_id: selectedProduct.id,
       printer_id: selectedProfile.printer_id,
       profile_id: selectedProfile.id,
-      product_name: selectedProduct.name,
-      printer_name: printerLabel(selectedProfile.printers),
-      filament_name: selectedProfile.filament_types?.name || 'Filamento',
       produced_at: form.produced_at,
       quantity,
-      filament_weight_g: estimate.filamentWeight,
-      print_time_minutes: estimate.printMinutes,
-      waste_percent: estimate.wastePercent,
-      filament_cost: costs.filament,
-      energy_cost: costs.energy,
-      machine_cost: costs.machine,
-      labor_cost: costs.labor,
-      packaging_cost: costs.packaging,
-      glue_cost: costs.glue,
-      other_cost: costs.other,
-      unit_cost: estimate.unitCost,
-      total_cost: estimate.unitCost * quantity,
       notes: form.notes.trim() || null,
       created_by: authData.user.id,
     };
@@ -199,11 +210,11 @@ export default function ProductionBatchesPage() {
             <div className="resultado-cost-preview"><small>Custo estimado por unidade</small><strong>{money(estimate.unitCost)}</strong><small>{estimate.gramsWithWaste.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} g com desperdício · {estimate.printMinutes.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} min</small></div>
             <div className="resultado-cost-preview"><small>Custo estimado do lote ({quantity} un.)</small><strong>{totalEstimate == null ? '—' : money(totalEstimate)}</strong><small>Composição calculada a partir da ficha vigente selecionada</small></div>
           </>}
-          {selectedProfile && !estimate && <div className="resultado-alert error full">Não foi possível calcular. Confira peso, tempo, peso da bobina e preço do filamento.</div>}
+          {estimateLoading && <div className="resultado-cost-preview full"><small>Calculando custo no banco...</small></div>}{selectedProfile && !estimate && !estimateLoading && <div className="resultado-alert error full">Não foi possível calcular. Confira peso, tempo, peso da bobina e preço do filamento.</div>}
           <label className="full">Observações
             <input value={form.notes} onChange={event => setForm(current => ({ ...current, notes: event.target.value }))} placeholder="Ex.: lote para reposição, pedido do cliente..."/>
           </label>
-          <button className="button button-primary" type="submit" disabled={busy || !estimate || !Number.isInteger(quantity) || quantity < 1}><Plus size={16}/> Registrar lote de produção</button>
+          <button className="button button-primary" type="submit" disabled={busy || estimateLoading || !estimate || !Number.isInteger(quantity) || quantity < 1}><Plus size={16}/> Registrar lote de produção</button>
         </form>
       </section>
 
