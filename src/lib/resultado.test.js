@@ -11,7 +11,22 @@ describe('calculateFinancialSummary', () => {
     expect(result.productionCost).toBe(60);
     expect(result.netProfit).toBe(125);
     expect(result.investment).toBe(500);
-    expect(result.remainingInvestment).toBe(315);
+    expect(result.recovered).toBe(125);
+    expect(result.remainingInvestment).toBe(375);
+  });
+
+  it('desconta despesas operacionais do lucro, sem misturar investimentos', () => {
+    const result = calculateFinancialSummary({
+      sales: [{ total_amount: 500, fee_amount: 10, shipping_cost: 20 }],
+      items: [{ quantity: 2, unit_cost_snapshot: 50 }],
+      expenses: [
+        { expense_type: 'operational', total_amount: 40, payment_method: 'pix' },
+        { expense_type: 'investment', total_amount: 300, payment_method: 'pix' }
+      ]
+    });
+    expect(result.netProfit).toBe(280);
+    expect(result.investment).toBe(300);
+    expect(result.cashBalance).toBe(130);
   });
 
   it('sinaliza itens sem custo histórico', () => {
