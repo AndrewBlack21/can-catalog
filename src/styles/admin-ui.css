@@ -1,0 +1,106 @@
+/* Shared visual layer for authenticated admin screens only. */
+.admin-shell {
+  --admin-canvas: #f3f1e9;
+  --admin-surface: #fffefa;
+  --admin-surface-muted: #f8f7f1;
+  --admin-border: #e3e1d6;
+  --admin-text: #252b22;
+  --admin-text-muted: #74786d;
+  --admin-primary: #233a22;
+  --admin-primary-hover: #172819;
+  --admin-accent: #8fa080;
+  --admin-accent-soft: #e8ede2;
+  --admin-warning: #a66a27;
+  --admin-warning-soft: #f7eddd;
+  --admin-danger: #9b4e40;
+  --admin-danger-soft: #f8e9e4;
+  color: var(--admin-text);
+  background: var(--admin-canvas);
+  min-height: calc(100vh - 82px);
+}
+.admin-shell .admin-main { max-width: 1680px; margin-inline: auto; }
+.admin-shell .admin-title-row { align-items: flex-start; margin-bottom: 28px; }
+.admin-shell .admin-title-row h1 { color: var(--admin-primary); }
+.admin-shell .admin-title-row p { max-width: 620px; }
+.admin-shell .eyebrow { color: var(--admin-text-muted); }
+.admin-shell .admin-editor,
+.admin-shell .admin-categories,
+.admin-shell .admin-products,
+.admin-shell .resultado-panel,
+.admin-shell .monthly-sales-report,
+.admin-shell .seasonal-admin-panel {
+  border: 1px solid var(--admin-border);
+  border-radius: 16px;
+  background: var(--admin-surface);
+  box-shadow: 0 8px 28px rgb(35 58 34 / 4%);
+}
+.admin-shell .admin-editor,
+.admin-shell .admin-categories,
+.admin-shell .admin-products { padding: clamp(18px, 2.4vw, 30px); }
+.admin-shell .admin-section-heading { align-items: flex-start; }
+.admin-shell .admin-section-heading h2,
+.admin-shell .resultado-panel-heading h2 { color: var(--admin-primary); }
+.admin-shell .admin-section-heading p { max-width: 680px; line-height: 1.7; }
+.admin-shell .stat-card,
+.admin-shell .expense-summary-card,
+.admin-shell .resultado-metric,
+.admin-shell .resultado-growth-metric,
+.admin-shell .monthly-report-cards article {
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  background: var(--admin-surface);
+}
+.admin-shell .stat-card strong,
+.admin-shell .resultado-metric strong { color: var(--admin-primary); }
+.admin-shell .button { border-radius: 8px; }
+.admin-shell .button-primary,
+.admin-shell .button-dark { background: var(--admin-primary); color: #fffefa; }
+.admin-shell .button-primary:hover,
+.admin-shell .button-dark:hover { background: var(--admin-primary-hover); }
+.admin-shell .button-outline { border-color: var(--admin-border); background: var(--admin-surface); }
+.admin-shell .button:focus-visible,
+.admin-shell button:focus-visible,
+.admin-shell a:focus-visible,
+.admin-shell input:focus-visible,
+.admin-shell select:focus-visible,
+.admin-shell textarea:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--admin-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+.admin-shell .product-form input:not([type=checkbox]):not([type=file]),
+.admin-shell .product-form select,
+.admin-shell .product-form textarea,
+.admin-shell .admin-categories input,
+.admin-shell .print-fields input,
+.admin-shell .print-fields select,
+.admin-shell .resultado-form input,
+.admin-shell .resultado-form select,
+.admin-shell .resultado-form textarea {
+  border-color: var(--admin-border);
+  border-radius: 8px;
+  background: #fff;
+}
+.admin-shell .admin-table-wrap { border-color: var(--admin-border); border-radius: 12px; }
+.admin-shell .admin-table th { background: var(--admin-surface-muted); }
+.admin-shell .form-error,
+.admin-shell .resultado-alert.error { border-radius: 8px; background: var(--admin-danger-soft); color: var(--admin-danger); }
+.admin-shell .admin-success,
+.admin-shell .resultado-alert.success { border-radius: 8px; background: var(--admin-accent-soft); color: var(--admin-primary); }
+.admin-shell .empty-state { border-radius: 12px; }
+.admin-shell .print-result { border-radius: 16px; background: var(--admin-primary); }
+.admin-shell .resultado-tabs { border-bottom-color: var(--admin-border); }
+.admin-shell .resultado-tabs button.active { color: var(--admin-primary); border-bottom-color: var(--admin-primary); }
+@media (max-width: 760px) {
+  .admin-shell { min-height: calc(100vh - 72px); }
+  .admin-shell .admin-title-row { gap: 14px; }
+  .admin-shell .admin-title-actions { gap: 8px; }
+  .admin-shell .admin-title-actions .button { min-height: 42px; }
+  .admin-shell .admin-editor,
+  .admin-shell .admin-categories,
+  .admin-shell .admin-products { padding: 16px; border-radius: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell *,
+  .admin-shell *::before,
+  .admin-shell *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
