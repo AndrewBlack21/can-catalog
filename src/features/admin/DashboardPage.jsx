@@ -4,7 +4,6 @@ import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyb
 import { CSS } from '@dnd-kit/utilities';
 import { useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Calculator, ChartNoAxesCombined, ImagePlus, LogOut, Megaphone, Package, PackagePlus, Palette, Pencil, RefreshCw, Save, Search, ShieldCheck, Star, Trash2, Wallet, X } from 'lucide-react';
-import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
 import { formatCurrency } from '../../utils/formatCurrency.js';
 import { productMediaUrl } from '../../utils/productMediaUrl.js';
@@ -395,7 +394,7 @@ export default function DashboardPage() {
     await loadData(); setSelectedProducts([]); setNotice(selectedVisible.length + (selectedVisible.length === 1 ? ' produto atualizado.' : ' produtos atualizados.')); setBusy(false);
   }
 
-  return <><Header admin/><main className="admin-main">
+  return <><main className="admin-main">
     <div className="admin-title-row"><div><span className="eyebrow"><ShieldCheck size={14}/> PAINEL RESTRITO</span><h1>Seu catálogo,<br/><em>sob controle.</em></h1><p>Gerencie os produtos que aparecem na vitrine CAN Group.</p></div><div className="admin-title-actions"><button className="button button-dark" onClick={() => navigate("/adm/resultado")}><ChartNoAxesCombined size={16}/> Resultado da CAN</button><button className="button button-dark" onClick={() => navigate("/adm/vendas")}><ChartNoAxesCombined size={16}/> Controle de vendas</button><button className="button button-outline" onClick={() => navigate("/adm/gastos")}><Wallet size={16}/> Gastos da CAN</button><button className="button button-outline" onClick={() => navigate("/adm/orcamento-3d")}><Calculator size={16}/> Orçamento 3D</button><button className="button button-outline" onClick={() => navigate("/adm/orcamentos")}><Calculator size={16}/> Orçamentos de clientes</button><button className="button infinitepay-admin-link" onClick={() => navigate("/adm/infinitepay")}><span className="infinitepay-button-mark" aria-hidden="true">i</span> InfinitePay</button><button className="button button-outline" onClick={logout}><LogOut size={16}/> Sair</button></div></div>
     <div className="admin-workspace">
       <aside className="admin-sidebar" aria-label="Navegação do painel administrativo">
