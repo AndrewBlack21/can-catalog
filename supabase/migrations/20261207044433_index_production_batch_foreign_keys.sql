@@ -1,0 +1,2 @@
+create index if not exists production_batches_printer_id_idx on public.production_batches (printer_id);
+create index if not exists production_batches_profile_id_idx on public.production_batches (profile_id);
