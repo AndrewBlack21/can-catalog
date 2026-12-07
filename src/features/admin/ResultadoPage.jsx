@@ -314,7 +314,7 @@ export default function ResultadoPage() {
       unit_cost_confirmed_at: new Date().toISOString(), unit_cost_confirmed_by: authData.user.id
     }).eq('id', item.id);
     if (updateError) setError('Não foi possível confirmar o custo: ' + updateError.message);
-    else { loadedTabs.current.delete('overview'); await loadData('sales', true); setNotice('Custo de ' + (item.product_name || 'item') + ' confirmado. O resultado financeiro foi atualizado.'); }
+    else { loadedResources.current.delete('sales'); await loadData('sales'); setNotice('Custo de ' + (item.product_name || 'item') + ' confirmado. O resultado financeiro foi atualizado.'); }
     setBusy(false);
   }
 
