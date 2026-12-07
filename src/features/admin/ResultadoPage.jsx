@@ -179,13 +179,13 @@ export default function ResultadoPage() {
           <section className="resultado-metrics">
             <Metric icon={CircleDollarSign} label="Faturamento do mês" value={money(monthSummary.revenue)} detail={monthSales.length + ' pedido(s)'}/>
             <Metric icon={Boxes} label="Custo de produção" value={money(monthSummary.productionCost)} detail={monthSummary.missingCostItems + ' item(ns) sem custo'}/>
-            <Metric icon={TrendingUp} label="Lucro real estimado" value={money(monthSummary.netProfit)} detail={'Margem ' + monthSummary.margin.toFixed(1).replace('.', ',') + '%'}/>
+            <Metric icon={TrendingUp} label="Lucro líquido estimado" value={money(monthSummary.netProfit)} detail={'Margem ' + monthSummary.margin.toFixed(1).replace('.', ',') + '% · após despesas'}/>
             <Metric icon={Wallet} label="Caixa após pagamentos" value={money(monthSummary.cashBalance)} detail="Receita líquida menos valores pagos"/>
           </section>
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">RETORNO DO INVESTIMENTO</span><h2>Recuperação do <em>caixa.</em></h2><p>A recuperação considera o resultado acumulado depois dos custos de produção, taxas, fretes e despesas operacionais. Equipamentos ficam classificados separadamente.</p></div><strong>{money(totalSummary.recovered)} <small>recuperados</small></strong></div>
             <div className="resultado-progress"><span style={{ width: (totalSummary.investment ? Math.min(100, totalSummary.recovered / totalSummary.investment * 100) : 0) + '%' }}/></div>
-            <div className="resultado-investment-stats"><div><small>Total investido</small><strong>{money(totalSummary.investment)}</strong></div><div><small>Falta recuperar</small><strong>{money(totalSummary.remainingInvestment)}</strong></div><div><small>Lucro real acumulado*</small><strong>{money(totalSummary.netProfit)}</strong></div></div>
+            <div className="resultado-investment-stats"><div><small>Total investido</small><strong>{money(totalSummary.investment)}</strong></div><div><small>Falta recuperar</small><strong>{money(totalSummary.remainingInvestment)}</strong></div><div><small>Lucro líquido acumulado*</small><strong>{money(totalSummary.netProfit)}</strong></div></div>
             <p className="resultado-footnote">* Estimativa com base nos registros lançados. Compras de investimento não reduzem o lucro operacional, mas entram no controle de caixa e na recuperação do capital.</p>
           </section>
           <section className="resultado-panel">
@@ -194,7 +194,7 @@ export default function ResultadoPage() {
           </section>
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">HISTÓRICO</span><h2>Visão <em>acumulada.</em></h2></div><button className="button button-outline" onClick={backfillCosts} disabled={busy}>Preencher custos das vendas antigas</button></div>
-            <div className="resultado-investment-stats"><div><small>Receita líquida</small><strong>{money(totalSummary.revenue - totalSummary.fees - totalSummary.shipping)}</strong></div><div><small>Lucro após produção</small><strong>{money(totalSummary.netProfit)}</strong></div><div><small>Itens sem custo histórico</small><strong>{totalSummary.missingCostItems}</strong></div></div>
+            <div className="resultado-investment-stats"><div><small>Receita líquida</small><strong>{money(totalSummary.revenue - totalSummary.fees - totalSummary.shipping)}</strong></div><div><small>Lucro líquido acumulado</small><strong>{money(totalSummary.netProfit)}</strong></div><div><small>Itens sem custo histórico</small><strong>{totalSummary.missingCostItems}</strong></div></div>
           </section>
         </>}
 
