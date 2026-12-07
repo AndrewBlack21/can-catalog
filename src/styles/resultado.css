@@ -51,3 +51,10 @@
 .resultado-growth-table tbody th{font-weight:650}
 @media(max-width:850px){.resultado-growth-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.resultado-growth-periods{grid-template-columns:1fr}.resultado-growth-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.resultado-growth-metric{padding:11px}.resultado-growth-metric>strong{font-size:16px}.resultado-growth-table{font-size:10px}.resultado-growth-table th,.resultado-growth-table td{padding:8px 4px}.resultado-growth-table th:first-child,.resultado-growth-table td:first-child{width:19%}.resultado-growth-table thead th{font-size:9px}}
+
+
+.resultado-subtabs{display:flex;gap:7px;overflow-x:auto;padding:4px 0 14px;margin:2px 0 18px;border-bottom:1px solid var(--line,#e5e7eb);scrollbar-width:thin}
+.resultado-subtabs button{flex:0 0 auto;min-height:38px;padding:9px 13px;border:1px solid var(--line,#e5e7eb);border-radius:9px;background:var(--paper,#fff);color:var(--muted,#737373);font:inherit;font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.resultado-subtabs button.active{border-color:var(--forest,#233a22);background:#edf1e9;color:var(--forest,#233a22)}
+.resultado-subtabs button:focus-visible{outline:2px solid var(--forest,#233a22);outline-offset:2px}
+@media(max-width:560px){.resultado-subtabs{gap:6px;margin-bottom:14px;padding-bottom:11px}.resultado-subtabs button{min-height:36px;padding:8px 11px;font-size:11px}}
