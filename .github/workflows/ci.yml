@@ -12,6 +12,8 @@ jobs:
   build-and-audit:
     name: Build, unit tests and dependency audit
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -21,7 +23,16 @@ jobs:
           node-version: 22
           cache: npm
       - name: Resolve test dependencies and refresh lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          TARGET_BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          if [ "$TARGET_BRANCH" = "feature/redesign-admin" ] && ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: sync package lock"
+            git push origin "HEAD:$TARGET_BRANCH"
+          fi
       - name: Install dependencies
         run: npm ci
       - name: Build production bundle
