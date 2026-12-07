@@ -33,7 +33,7 @@ export function calculateFinancialSummary({ sales = [], expenses = [], items = [
 
 export function monthKey(value) {
   // Postgres DATE arrives as YYYY-MM-DD; keep it calendar-local, not UTC-parsed.
-  if (typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return value.slice(0, 7);
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value.slice(0, 7);
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
