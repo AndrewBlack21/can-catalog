@@ -29,6 +29,19 @@ describe('calculateFinancialSummary', () => {
     expect(result.cashBalance).toBe(130);
   });
 
+  it('não desconta compras de material do lucro, pois o custo entra na venda', () => {
+    const result = calculateFinancialSummary({
+      sales: [{ total_amount: 100, fee_amount: 0, shipping_cost: 0 }],
+      items: [{ quantity: 1, unit_cost_snapshot: 20 }],
+      expenses: [
+        { category: 'filament', expense_type: 'operational', total_amount: 80, payment_method: 'pix' },
+        { category: 'other', expense_type: 'operational', total_amount: 10, payment_method: 'pix' }
+      ]
+    });
+    expect(result.netProfit).toBe(70);
+    expect(result.cashBalance).toBe(-90);
+  });
+
   it('sinaliza itens sem custo histórico', () => {
     const result = calculateFinancialSummary({ items: [{ quantity: 1, unit_cost_snapshot: null }] });
     expect(result.missingCostItems).toBe(1);
