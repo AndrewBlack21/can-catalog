@@ -57,7 +57,7 @@ export default function ResultadoPage() {
     const results = await Promise.all([
       supabase.from('products').select('id,name,price,price_mode,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
       supabase.from('product_cost_versions').select('*').order('effective_from', { ascending: false }),
-      supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot)').order('sold_at', { ascending: false }).limit(1500),
+      supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source,unit_cost_confirmed_at)').order('sold_at', { ascending: false }).limit(1500),
       supabase.from('can_expenses').select('id,title,category,supplier,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type,description').order('purchase_date', { ascending: false }).limit(1500),
       supabase.from('production_batches').select('id,produced_at,quantity,total_cost,status').order('produced_at', { ascending: false }).limit(1500)
     ]);
@@ -208,11 +208,29 @@ export default function ResultadoPage() {
     setBusy(true); setError(''); setNotice('');
     let failed = false;
     for (const { item, cost } of candidates) {
-      const { error: updateError } = await supabase.from('sale_items').update({ unit_cost_snapshot: Number(cost.unit_cost) }).eq('id', item.id);
+      const { error: updateError } = await supabase.from('sale_items').update({
+        unit_cost_snapshot: Number(cost.unit_cost), unit_cost_source: 'estimated',
+        unit_cost_confirmed_at: null, unit_cost_confirmed_by: null
+      }).eq('id', item.id);
       if (updateError) { setError('Falha ao preencher um item: ' + updateError.message); failed = true; break; }
     }
     await loadData(); setBusy(false);
     if (!failed) setNotice(candidates.length + ' item(ns) receberam custo histórico.');
+  }
+
+  async function confirmItemCost(item, value) {
+    const unitCost = Number(value);
+    if (!Number.isFinite(unitCost) || unitCost < 0) { setError('Informe um custo unitário válido para confirmar.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    const { data: authData } = await supabase.auth.getUser();
+    if (!authData?.user?.id) { setError('Sessão expirada. Entre novamente no painel.'); setBusy(false); return; }
+    const { error: updateError } = await supabase.from('sale_items').update({
+      unit_cost_snapshot: unitCost, unit_cost_source: 'confirmed',
+      unit_cost_confirmed_at: new Date().toISOString(), unit_cost_confirmed_by: authData.user.id
+    }).eq('id', item.id);
+    if (updateError) setError('Não foi possível confirmar o custo: ' + updateError.message);
+    else { await loadData(); setNotice('Custo de ' + (item.product_name || 'item') + ' confirmado. O resultado financeiro foi atualizado.'); }
+    setBusy(false);
   }
 
   return <>
@@ -270,7 +288,15 @@ export default function ResultadoPage() {
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">HISTÓRICO</span><h2>Visão <em>acumulada.</em></h2></div><button className="button button-outline" onClick={backfillCosts} disabled={busy}>Preencher custos das vendas antigas</button></div>
             <ResultBanner title="Resultado acumulado" summary={totalSummary}/>
-            <div className="resultado-investment-stats"><div><small>Receita líquida</small><strong>{money(totalSummary.revenue - totalSummary.fees - totalSummary.shipping)}</strong></div><div><small>Lucro líquido acumulado</small><strong>{money(totalSummary.netProfit)}</strong></div><div><small>Margem líquida acumulada</small><strong>{percentLabel(totalSummary.margin)}</strong></div><div><small>Itens sem custo histórico</small><strong>{totalSummary.missingCostItems}</strong></div></div>
+            <div className="resultado-investment-stats">
+              <div><small>Receita líquida</small><strong>{money(totalSummary.revenue - totalSummary.fees - totalSummary.shipping)}</strong></div>
+              <div><small>Resultado com custos registrados</small><strong>{money(totalSummary.netProfit)}</strong></div>
+              <div><small>Custos estimados (fora do resultado)</small><strong>{money(totalSummary.estimatedProductionCost)}</strong></div>
+              <div><small>Itens estimados</small><strong>{totalSummary.estimatedCostItems}</strong></div>
+              <div><small>Itens sem custo</small><strong>{totalSummary.missingCostItems}</strong></div>
+              <div><small>Margem dos custos registrados</small><strong>{percentLabel(totalSummary.margin)}</strong></div>
+            </div>
+            <p className="resultado-footnote">O resultado principal considera apenas custos históricos e confirmados. Custos estimados ficam separados até serem revisados; itens sem custo continuam pendentes e não são tratados como custo zero.</p>
           </section>
         </>}
 
@@ -347,15 +373,31 @@ export default function ResultadoPage() {
   </>;
 }
 
-function SaleCostEditor({ sale, busy, onSave }) {
+function SaleCostEditor({ sale, busy, onSave, onConfirmItemCost }) {
   const [fee, setFee] = useState(String(sale.fee_amount || 0));
   const [shipping, setShipping] = useState(String(sale.shipping_cost || 0));
   return <article className="resultado-sale-row">
-    <div className="resultado-sale-info"><strong>{dateLabel(String(sale.sold_at).slice(0,10))} · {money(sale.total_amount)}</strong><small>{(sale.sale_items || []).map(item => item.product_name + ' × ' + item.quantity).join(' · ')}</small></div>
+    <div className="resultado-sale-info">
+      <strong>{dateLabel(String(sale.sold_at).slice(0,10))} · {money(sale.total_amount)}</strong>
+      <small>{(sale.sale_items || []).map(item => item.product_name + ' × ' + item.quantity).join(' · ')}</small>
+      <div className="resultado-sale-item-costs">
+        {(sale.sale_items || []).map(item => <SaleItemCostReview key={item.id} item={item} busy={busy} onConfirm={onConfirmItemCost}/>)}
+      </div>
+    </div>
     <div className="resultado-sale-inputs">
       <label>Taxas (R$)<input type="number" min="0" step="0.01" value={fee} onChange={e => setFee(e.target.value)}/></label>
       <label>Frete (R$)<input type="number" min="0" step="0.01" value={shipping} onChange={e => setShipping(e.target.value)}/></label>
       <button type="button" className="button button-outline" disabled={busy} onClick={() => { void onSave(sale, fee, shipping); }}><Save size={14}/> Salvar custos</button>
     </div>
   </article>;
+}
+
+function SaleItemCostReview({ item, busy, onConfirm }) {
+  const [unitCost, setUnitCost] = useState(item.unit_cost_snapshot == null ? '' : String(item.unit_cost_snapshot));
+  const status = item.unit_cost_snapshot == null ? 'Pendente' : item.unit_cost_source === 'confirmed' ? 'Confirmado' : item.unit_cost_source === 'estimated' ? 'Estimado' : 'Histórico';
+  return <div className="resultado-sale-item-cost">
+    <div><strong>{item.product_name}</strong><small>{status} · {item.unit_cost_snapshot == null ? 'sem custo registrado' : money(item.unit_cost_snapshot) + ' / unidade'}</small></div>
+    <label>Custo unitário (R$)<input type="number" min="0" step="0.0001" value={unitCost} onChange={e => setUnitCost(e.target.value)} placeholder="Informe o custo real"/></label>
+    <button type="button" className="button button-outline" disabled={busy || unitCost === ''} onClick={() => void onConfirm(item, unitCost)}>{item.unit_cost_source === 'confirmed' ? 'Atualizar confirmação' : 'Confirmar custo'}</button>
+  </div>;
 }
