@@ -6,7 +6,8 @@ export function calculateFinancialSummary({ sales = [], expenses = [], items = [
   const shipping = sales.reduce((sum, sale) => sum + Number(sale.shipping_cost || 0), 0);
   const productionCost = items.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unit_cost_snapshot || 0), 0);
   const grossProfit = revenue - productionCost;
-  const netProfit = revenue - productionCost - fees - shipping;
+  const operationalExpenses = expenses.filter(item => item.expense_type !== 'investment').reduce((sum, item) => sum + Number(item.total_amount || 0), 0);
+  const netProfit = revenue - productionCost - fees - shipping - operationalExpenses;
   const investment = expenses.filter(item => item.expense_type === 'investment').reduce((sum, item) => sum + Number(item.total_amount || 0), 0);
   const paid = expenses.reduce((sum, item) => {
     const amount = Number(item.total_amount || 0);
@@ -14,9 +15,9 @@ export function calculateFinancialSummary({ sales = [], expenses = [], items = [
     const installmentsPaid = Math.min(count, Number(item.installments_paid || 0));
     return sum + (item.payment_method === 'credit' ? amount * installmentsPaid / count : amount);
   }, 0);
-  const revenueAfterSalesCosts = revenue - fees - shipping;
+  const revenueAfterSalesCosts = revenue - fees - shipping - productionCost - operationalExpenses;
   return {
-    revenue, fees, shipping, productionCost, grossProfit, netProfit, investment,
+    revenue, fees, shipping, productionCost, operationalExpenses, grossProfit, netProfit, investment,
     recovered: Math.min(Math.max(0, revenueAfterSalesCosts), investment),
     remainingInvestment: Math.max(0, investment - revenueAfterSalesCosts),
     cashBalance: revenueAfterSalesCosts - paid,
