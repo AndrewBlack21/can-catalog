@@ -170,7 +170,7 @@ export default function ResultadoPage() {
       </div>
 
       <nav className="resultado-tabs" aria-label="Seções do resultado financeiro">
-        {[['overview','Visão geral'],['costs','Custos por produto'],['expenses','Compras e investimentos'],['sales','Vendas e taxas']].map(([key,label]) =>
+        {[['overview','Visão geral'],['costs','Custos por produto'],['analysis','Análise por produto'],['expenses','Compras e investimentos'],['sales','Vendas e taxas']].map(([key,label]) =>
           <button type="button" key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>
         )}
       </nav>
@@ -231,6 +231,21 @@ export default function ResultadoPage() {
           </section>
         </>}
 
+        {tab === 'analysis' && <section className="resultado-panel">
+          <div className="resultado-panel-heading"><div><span className="eyebrow">RENTABILIDADE</span><h2>Análise por <em>produto.</em></h2><p>Preço de tabela, preço médio efetivamente vendido, margem e alertas. Produtos sem custo completo ficam sinalizados e não entram no cálculo de margem.</p></div></div>
+          <div className="resultado-cost-list">{products.map(product => {
+            const items = allItems.filter(item => item.product_id === product.id);
+            const quantity = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+            const soldRevenue = items.reduce((sum, item) => sum + Number(item.line_total ?? (Number(item.quantity || 0) * Number(item.unit_price || 0))), 0);
+            const averageSoldPrice = quantity > 0 ? soldRevenue / quantity : null;
+            const unitCost = getEffectiveCost(costs, product.id, today());
+            const hasCost = Number.isFinite(Number(unitCost)) && unitCost !== null && Number(unitCost) >= 0;
+            const margin = hasCost && averageSoldPrice !== null && averageSoldPrice > 0 ? ((averageSoldPrice - Number(unitCost)) / averageSoldPrice) * 100 : null;
+            const listPrice = Number(product.price || 0);
+            const alert = !hasCost ? 'Custo não cadastrado' : margin === null ? 'Sem vendas para calcular margem' : margin < 20 ? 'Margem baixa (abaixo de 20%)' : 'Margem saudável';
+            return <article key={product.id}><div><strong>{product.name}</strong><small>Preço de tabela: {money(listPrice)} · Preço médio vendido: {averageSoldPrice === null ? 'Sem vendas' : money(averageSoldPrice)} · {quantity} unidade(s)</small><small>{alert}{margin === null ? '' : ' · Margem ' + margin.toFixed(1).replace('.', ',') + '%'}</small></div><b>{hasCost ? money(Number(unitCost)) + ' / un.' : 'Custo pendente'}</b></article>;
+          })}</div>
+        </section>}
         {tab === 'expenses' && <>
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">COMPRAS E SAÍDAS</span><h2>Compras e <em>investimentos.</em></h2><p>Os registros desta área usam a mesma base da aba Gastos. Classifique equipamentos como investimento e materiais/consumo como despesa operacional para evitar duplicidade.</p></div><button type="button" className="button button-outline" onClick={() => navigate("/adm/gastos")}>Gerenciar todos os gastos</button></div>
