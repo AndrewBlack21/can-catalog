@@ -7,7 +7,7 @@ import '../../styles/resultado.css';
 
 const monthStart = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 7) + '-01'; };
 const money = value => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const blankPrinter = () => ({ name: '', model: '', power_watts: '120', kwh_price: '0.95', machine_hour_cost: '1.00', notes: '' });
+const blankPrinter = () => ({ name: '', printer_type: 'FDM', brand: '', model: '', power_watts: '120', kwh_price: '0.95', machine_hour_cost: '1.00', notes: '' });
 const blankProfile = () => ({ product_id: '', printer_id: '', filament_type_id: '', effective_from: monthStart(), waste_percent: '5', packaging_cost: '0', glue_cost: '0', other_cost: '0', labor_minutes: '0', labor_hour_cost: '0', is_default: true, notes: '' });
 const detailsOf = product => Array.isArray(product.product_print_details) ? product.product_print_details[0] : product.product_print_details;
 
@@ -48,7 +48,7 @@ export default function ProductionSettingsPage() {
   async function savePrinter(event) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
     const payload = {
-      name: printerForm.name.trim(), model: printerForm.model.trim() || null,
+      name: printerForm.name.trim(), printer_type: printerForm.printer_type, brand: printerForm.brand.trim() || null, model: printerForm.model.trim() || null,
       power_watts: Number(printerForm.power_watts), kwh_price: Number(printerForm.kwh_price),
       machine_hour_cost: Number(printerForm.machine_hour_cost), notes: printerForm.notes.trim() || null
     };
@@ -113,7 +113,9 @@ export default function ProductionSettingsPage() {
       <section className="resultado-panel">
         <div className="resultado-panel-heading"><div><span className="eyebrow">PARQUE DE MÁQUINAS</span><h2>Suas <em>impressoras.</em></h2><p>Cada máquina pode ter consumo, tarifa de energia e reserva de manutenção próprios.</p></div></div>
         <form className="resultado-form" onSubmit={savePrinter}>
-          <label>Nome da impressora<input required value={printerForm.name} onChange={e => setPrinterForm(v => ({ ...v, name: e.target.value }))} placeholder="Ex.: Bambu Lab A1 principal"/></label>
+          <label>Nome da impressora<input required value={printerForm.name} onChange={e => setPrinterForm(v => ({ ...v, name: e.target.value }))} placeholder="Ex.: Impressora principal"/></label>
+          <label>Tipo de impressora<select required value={printerForm.printer_type} onChange={e => setPrinterForm(v => ({ ...v, printer_type: e.target.value }))}><option value="FDM">FDM (filamento)</option><option value="Resina">Resina (SLA/MSLA)</option><option value="Outro">Outro</option></select></label>
+          <label>Marca<input value={printerForm.brand} onChange={e => setPrinterForm(v => ({ ...v, brand: e.target.value }))} placeholder="Ex.: Bambu Lab, Creality"/></label>
           <label>Modelo<input value={printerForm.model} onChange={e => setPrinterForm(v => ({ ...v, model: e.target.value }))} placeholder="Ex.: Bambu Lab A1"/></label>
           <label>Potência média (W)<input type="number" min="0" step="0.1" required value={printerForm.power_watts} onChange={e => setPrinterForm(v => ({ ...v, power_watts: e.target.value }))}/></label>
           <label>Tarifa de energia (R$/kWh)<input type="number" min="0" step="0.0001" required value={printerForm.kwh_price} onChange={e => setPrinterForm(v => ({ ...v, kwh_price: e.target.value }))}/></label>
@@ -121,7 +123,7 @@ export default function ProductionSettingsPage() {
           <label className="full">Observações<input value={printerForm.notes} onChange={e => setPrinterForm(v => ({ ...v, notes: e.target.value }))} placeholder="Opcional"/></label>
           <button className="button button-primary" disabled={busy}><Plus size={16}/> Cadastrar impressora</button>
         </form>
-        {printers.length > 0 && <div className="resultado-cost-list">{printers.map(printer => <article key={printer.id}><div><strong>{printer.name} {printer.model ? '· ' + printer.model : ''}</strong><small>{printer.power_watts} W · {money(printer.kwh_price)}/kWh · {money(printer.machine_hour_cost)}/hora · {printer.active ? 'Ativa' : 'Inativa'}</small></div></article>)}</div>}
+        {printers.length > 0 && <div className="resultado-cost-list">{printers.map(printer => <article key={printer.id}><div><strong>{printer.brand ? printer.brand + ' · ' : ''}{printer.model || printer.name} · {printer.printer_type || 'FDM'}</strong><small>{printer.power_watts} W · {money(printer.kwh_price)}/kWh · {money(printer.machine_hour_cost)}/hora · {printer.active ? 'Ativa' : 'Inativa'}</small></div></article>)}</div>}
       </section>
       <section className="resultado-panel">
         <div className="resultado-panel-heading"><div><span className="eyebrow">FICHA TÉCNICA AUTOMÁTICA</span><h2>Vincular produto e <em>máquina.</em></h2><p>O peso e o tempo vêm do cadastro do produto. O custo é calculado com a bobina e a impressora selecionadas.</p></div></div>
