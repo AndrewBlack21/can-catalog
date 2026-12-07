@@ -135,7 +135,7 @@ export default function ProductionSettingsPage() {
   const bulkIgnored = productsWithoutSelectedPrinterProfile.length - bulkCandidates.length;
 
   async function applyDefaultProfiles() {
-    const printer = printers.find(item => item.id === profileForm.printer_id && item.active) || printers.find(item => item.active);
+    const printer = printers.find(item => item.id === profileForm.printer_id && item.active);
     const filament = filaments.find(item => item.id === profileForm.filament_type_id) || filaments[0];
     if (!printer || !filament) { setError('Cadastre uma impressora ativa e um filamento antes de aplicar o padrão.'); return; }
     if (!bulkCandidates.length) { setNotice('Nenhum produto sem ficha padrão com peso e tempo de impressão. ' + bulkIgnored + ' produto(s) ignorado(s) por falta de peso/tempo.'); return; }
