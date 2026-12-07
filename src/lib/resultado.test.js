@@ -47,6 +47,23 @@ describe('calculateFinancialSummary', () => {
     expect(result.missingCostItems).toBe(1);
   });
 
+  it('separa custos estimados e não os mistura ao resultado confirmado', () => {
+    const result = calculateFinancialSummary({
+      sales: [{ total_amount: 200, fee_amount: 10, shipping_cost: 0 }],
+      items: [
+        { quantity: 1, unit_cost_snapshot: 30, unit_cost_source: 'historical' },
+        { quantity: 2, unit_cost_snapshot: 20, unit_cost_source: 'estimated' },
+        { quantity: 1, unit_cost_snapshot: 10, unit_cost_source: 'confirmed' }
+      ]
+    });
+    expect(result.productionCost).toBe(40);
+    expect(result.estimatedProductionCost).toBe(40);
+    expect(result.netProfit).toBe(150);
+    expect(result.estimatedNetProfit).toBe(110);
+    expect(result.confirmedCostItems).toBe(2);
+    expect(result.estimatedCostItems).toBe(1);
+  });
+
   it('calcula parcelas pagas no cartão para o caixa', () => {
     const result = calculateFinancialSummary({
       expenses: [{ total_amount: 120, payment_method: 'credit', installments_count: 4, installments_paid: 2 }]
