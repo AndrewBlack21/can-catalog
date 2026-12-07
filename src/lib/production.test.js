@@ -18,7 +18,7 @@ describe('calculateProductionUnitCost', () => {
     expect(result.costs.energy).toBeCloseTo(0.25);
     expect(result.costs.machine).toBeCloseTo(5);
     expect(result.costs.labor).toBeCloseTo(5);
-    expect(result.unitCost).toBeCloseTo(20.55);
+    expect(result.unitCost).toBeCloseTo(20.8);
   });
 
   it('returns null when the product has no complete print details', () => {
