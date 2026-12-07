@@ -27,7 +27,7 @@ function ResultBanner({ title, summary }) {
   const Icon = result.status === 'negative' ? TrendingDown : TrendingUp;
   return <section className={'resultado-result-banner ' + result.status} aria-label={title}>
     <div><span className={'resultado-badge ' + result.status}><Icon size={13}/> {result.label}</span>
-      <small>{title} · lucro líquido após custo de produção, taxas, frete e despesas operacionais</small></div>
+      <small>{title} · resultado com custos históricos/confirmados, taxas, frete e despesas; estimativas ficam separadas</small></div>
     <div><strong>{money(summary.netProfit)}</strong><small>Margem líquida {percentLabel(summary.margin)} sobre {money(summary.revenue)} de faturamento</small></div>
   </section>;
 }
@@ -266,8 +266,8 @@ export default function ResultadoPage() {
           </section>
           <section className="resultado-metrics">
             <Metric icon={CircleDollarSign} label="Faturamento do mês" value={money(monthSummary.revenue)} detail={monthSales.length + ' pedido(s)'}/>
-            <Metric icon={Boxes} label="Custo de produção" value={money(monthSummary.productionCost)} detail={monthSummary.missingCostItems + ' item(ns) sem custo'}/>
-            <Metric icon={TrendingUp} label="Lucro líquido estimado" value={money(monthSummary.netProfit)} detail={'Margem ' + monthSummary.margin.toFixed(1).replace('.', ',') + '% · após despesas'}/>
+            <Metric icon={Boxes} label="Custos históricos/confirmados" value={money(monthSummary.productionCost)} detail={monthSummary.estimatedCostItems + ' estimado(s) · ' + monthSummary.missingCostItems + ' pendente(s)'}/>
+            <Metric icon={TrendingUp} label="Resultado parcial registrado" value={money(monthSummary.netProfit)} detail={'Margem ' + monthSummary.margin.toFixed(1).replace('.', ',') + '% · sem estimativas'}/>
             <Metric icon={Wallet} label="Caixa após pagamentos" value={money(monthSummary.cashBalance)} detail="Receita líquida menos valores pagos"/>
           </section>
           <ResultBanner title="Resultado do mês" summary={monthSummary}/>
