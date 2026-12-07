@@ -75,8 +75,14 @@ export default function ResultadoPage() {
   const requestedTab = searchParams.get('aba');
   const validTabs = ['overview', 'costs', 'analysis', 'expenses', 'sales'];
   const tab = validTabs.includes(requestedTab) ? requestedTab : 'overview';
+  const validOverviewTabs = ['summary', 'production', 'growth', 'recovery', 'best_sellers', 'accumulated'];
+  const requestedOverviewTab = searchParams.get('visao');
+  const overviewTab = validOverviewTabs.includes(requestedOverviewTab) ? requestedOverviewTab : 'summary';
   function setTab(nextTab) {
     setSearchParams(nextTab === 'overview' ? {} : { aba: nextTab });
+  }
+  function setOverviewTab(nextTab) {
+    setSearchParams(nextTab === 'summary' ? {} : { visao: nextTab });
   }
   const loadedResources = useRef(new Set());
   const loadRequestId = useRef(0);
@@ -89,7 +95,7 @@ export default function ResultadoPage() {
   const loadData = useCallback(async (targetTab = tab, force = false) => {
     const requestId = ++loadRequestId.current;
     const resourcesByTab = {
-      overview: ['sales', 'expenses', 'batches'],
+      overview: ({ summary: ['sales', 'expenses'], production: ['batches'], growth: ['sales', 'expenses'], recovery: ['sales', 'expenses'], best_sellers: ['sales'], accumulated: ['sales', 'expenses'] })[overviewTab] || ['sales', 'expenses'],
       costs: ['products', 'costs'],
       analysis: ['products', 'costs', 'sales', 'profiles', 'printers', 'filaments'],
       expenses: ['expenses'],
@@ -106,7 +112,7 @@ export default function ResultadoPage() {
     }
 
     const queries = {
-      products: () => supabase.from('products').select('id,name,price,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
+      products: () => supabase.from('products').select('id,name,price,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name').limit(300),
       costs: () => supabase.from('product_cost_versions').select('id,product_id,effective_from,filament_cost,packaging_cost,glue_cost,energy_cost,other_cost,notes,unit_cost').order('effective_from', { ascending: false }),
       sales: () => supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source)').order('sold_at', { ascending: false }).limit(1500),
       expenses: () => supabase.from('can_expenses').select('id,title,category,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type').order('purchase_date', { ascending: false }).limit(1500),
@@ -154,9 +160,9 @@ export default function ResultadoPage() {
     } finally {
       if (requestId === loadRequestId.current) setLoading(false);
     }
-  }, [tab]);
+  }, [tab, overviewTab]);
 
-  useEffect(() => { void loadData(tab); }, [loadData, tab]);
+  useEffect(() => { void loadData(tab); }, [loadData, tab, overviewTab]);
 
   const monthSales = useMemo(() => sales.filter(sale => monthKey(sale.sold_at) === month), [sales, month]);
   const monthItems = useMemo(() => monthSales.flatMap(sale => sale.sale_items || []), [monthSales]);
@@ -345,90 +351,110 @@ export default function ResultadoPage() {
       {notice && <div className="resultado-alert success" role="status">{notice}</div>}
       {loading ? <div className="empty-state">Carregando dados financeiros...</div> : <>
         {tab === 'overview' && <>
-          <section className="resultado-period">
-            <div><span className="eyebrow">PERÍODO DE ANÁLISE</span><h2>Resumo <em>mensal</em></h2></div>
-            <label>Mês de referência<input type="month" value={month} onChange={event => setMonth(event.target.value)}/></label>
-          </section>
-          <section className="resultado-metrics">
-            <Metric icon={CircleDollarSign} label="Faturamento do mês" value={money(monthSummary.revenue)} detail={monthSales.length + ' pedido(s)'}/>
-            <Metric icon={Boxes} label="Custos históricos/confirmados" value={money(monthSummary.productionCost)} detail={monthSummary.estimatedCostItems + ' estimado(s) · ' + monthSummary.missingCostItems + ' pendente(s)'}/>
-            <Metric icon={TrendingUp} label="Resultado parcial registrado" value={money(monthSummary.netProfit)} detail={'Margem ' + monthSummary.margin.toFixed(1).replace('.', ',') + '% · sem estimativas'}/>
-            <Metric icon={Wallet} label="Caixa após pagamentos" value={money(monthSummary.cashBalance)} detail="Receita líquida menos valores pagos"/>
-          </section>
-          <ResultBanner title="Resultado do mês" summary={monthSummary}/>
-          <section className="resultado-panel">
-            <div className="resultado-panel-heading"><div><span className="eyebrow">CONTROLE DE FABRICAÇÃO</span><h2>Produção do <em>mês.</em></h2><p>Estes valores mostram o que foi fabricado e o custo histórico dos lotes. Não são somados novamente ao lucro: o custo entra no resultado quando a unidade é vendida.</p></div><button className="button button-outline" type="button" onClick={() => navigate("/adm/producao/lotes")}>Ver lotes e registrar</button></div>
-            <div className="resultado-investment-stats"><div><small>Unidades produzidas</small><strong>{monthProducedUnits}</strong></div><div><small>Custo dos lotes produzidos</small><strong>{money(monthProducedCost)}</strong></div><div><small>Lotes concluídos</small><strong>{monthBatches.length}</strong></div></div>
-          </section>
-          <section className="resultado-panel resultado-growth-panel">
-            <div className="resultado-panel-heading">
-              <div><span className="eyebrow">EVOLUÇÃO DA EMPRESA</span><h2>Crescimento <em>semestral.</em></h2>
-                <p>Compare os seis meses selecionados com os seis meses imediatamente anteriores. Os custos estimados não entram no lucro líquido.</p>
-              </div>
-            </div>
-            <div className={'resultado-growth-highlight ' + (sixMonthComparison.revenue.direction === 'positive' ? 'positive' : sixMonthComparison.revenue.direction === 'negative' ? 'negative' : 'neutral')}>
-              {previousSixMonthSummary.revenue === 0
-                ? 'Sem base de comparação ainda: não houve faturamento no semestre anterior.'
-                : sixMonthComparison.revenue.direction === 'positive'
-                  ? `Cresceu ${signedPercent(sixMonthComparison.revenue.percentage)} em faturamento contra o semestre anterior.`
-                  : sixMonthComparison.revenue.direction === 'negative'
-                    ? `Caiu ${Math.abs(sixMonthComparison.revenue.percentage).toFixed(1).replace('.', ',')}% em faturamento contra o semestre anterior.`
-                    : 'O faturamento permaneceu igual ao semestre anterior.'}
-            </div>
-            <div className="resultado-growth-periods">
-              <span><small>Semestre atual</small><strong>{formatPeriod(currentSixMonthSummary.startMonth, currentSixMonthSummary.endMonth)}</strong></span>
-              <span><small>Semestre anterior</small><strong>{formatPeriod(previousSixMonthSummary.startMonth, previousSixMonthSummary.endMonth)}</strong></span>
-            </div>
-            <div className="resultado-growth-grid">
-              <GrowthMetric label="Faturamento" indicator={sixMonthComparison.revenue}/>
-              <GrowthMetric label="Pedidos" indicator={sixMonthComparison.orders} formatValue={value => Number(value).toLocaleString('pt-BR')}/>
-              <GrowthMetric label="Ticket médio" indicator={sixMonthComparison.averageTicket}/>
-              <GrowthMetric label="Unidades vendidas" indicator={sixMonthComparison.unitsSold} formatValue={value => Number(value).toLocaleString('pt-BR')}/>
-              <GrowthMetric label="Lucro líquido" indicator={sixMonthComparison.netProfit}/>
-              <GrowthMetric label="Margem líquida" indicator={sixMonthComparison.margin} formatValue={value => Number(value).toFixed(1).replace('.', ',') + '%'} />
-              <GrowthMetric label="Média mensal de faturamento" indicator={sixMonthComparison.averageMonthlyRevenue}/>
-            </div>
-            {(currentSixMonthSummary.estimatedCostItems + currentSixMonthSummary.missingCostItems + previousSixMonthSummary.estimatedCostItems + previousSixMonthSummary.missingCostItems) > 0 &&
-              <p className="resultado-growth-warning">Atenção: nos períodos comparados há {currentSixMonthSummary.estimatedCostItems + previousSixMonthSummary.estimatedCostItems} item(ns) com custo estimado e {currentSixMonthSummary.missingCostItems + previousSixMonthSummary.missingCostItems} sem custo registrado. Esses itens não entram no custo de produção nem no lucro principal.</p>}
-            <div className="resultado-growth-history">
-              <h3>Últimos 12 meses</h3>
-              <p>Faturamento, pedidos e lucro líquido mês a mês, incluindo meses sem movimentação.</p>
-              <div className="resultado-growth-table-wrap">
-                <table className="resultado-growth-table">
-                  <thead><tr><th>Mês</th><th>Faturamento</th><th>Pedidos</th><th>Lucro líquido</th></tr></thead>
-                  <tbody>{monthlyFinancialData.map(row => <tr key={row.month}>
-                    <th scope="row">{shortMonthLabel(row.month)}</th>
-                    <td>{money(row.summary.revenue)}</td>
-                    <td>{row.orders}</td>
-                    <td className={row.summary.netProfit < 0 ? 'negative' : row.summary.netProfit > 0 ? 'positive' : ''}>{money(row.summary.netProfit)}</td>
-                  </tr>)}</tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-          <section className="resultado-panel">
-            <div className="resultado-panel-heading"><div><span className="eyebrow">RETORNO DO INVESTIMENTO</span><h2>Recuperação do <em>caixa.</em></h2><p>A recuperação considera o resultado acumulado depois dos custos de produção, taxas, fretes e despesas operacionais. Equipamentos ficam classificados separadamente.</p></div><strong>{money(totalSummary.recovered)} <small>recuperados</small></strong></div>
-            <div className="resultado-progress"><span style={{ width: (totalSummary.investment ? Math.min(100, totalSummary.recovered / totalSummary.investment * 100) : 0) + '%' }}/></div>
-            <div className="resultado-investment-stats"><div><small>Total investido</small><strong>{money(totalSummary.investment)}</strong></div><div><small>Falta recuperar</small><strong>{money(totalSummary.remainingInvestment)}</strong></div><div><small>Lucro líquido acumulado*</small><strong>{money(totalSummary.netProfit)}</strong></div></div>
-            <p className="resultado-footnote">* Estimativa com base nos registros lançados. Compras de investimento não reduzem o lucro operacional, mas entram no controle de caixa e na recuperação do capital.</p>
-          </section>
-          <section className="resultado-panel">
-            <div className="resultado-panel-heading"><div><span className="eyebrow">DESEMPENHO POR PRODUTO</span><h2>O que mais <em>vende.</em></h2></div><button className="button button-outline" onClick={() => setTab('costs')}>Configurar custos</button></div>
-            {productPerformance.length ? <div className="resultado-product-list">{productPerformance.map(row => <article key={row.name}><div><strong>{row.name}</strong><small>{row.quantity} unidade(s) · receita {money(row.revenue)}</small></div><div className="resultado-product-profit"><strong>{row.hasMissingCost ? 'Custo pendente' : money(row.profit)}</strong><small>{row.hasMissingCost ? 'Cadastre o custo' : 'Lucro antes de taxas/frete'}</small></div></article>)}</div> : <div className="empty-state">Não há vendas registradas neste mês.</div>}
-          </section>
-          <section className="resultado-panel">
-            <div className="resultado-panel-heading"><div><span className="eyebrow">HISTÓRICO</span><h2>Visão <em>acumulada.</em></h2></div><button className="button button-outline" onClick={backfillCosts} disabled={busy}>Estimar custos sem histórico</button></div>
-            <ResultBanner title="Resultado acumulado" summary={totalSummary}/>
-            <div className="resultado-investment-stats">
-              <div><small>Receita líquida</small><strong>{money(totalSummary.revenue - totalSummary.fees - totalSummary.shipping)}</strong></div>
-              <div><small>Resultado com custos registrados</small><strong>{money(totalSummary.netProfit)}</strong></div>
-              <div><small>Custos estimados (fora do resultado)</small><strong>{money(totalSummary.estimatedProductionCost)}</strong></div>
-              <div><small>Itens estimados</small><strong>{totalSummary.estimatedCostItems}</strong></div>
-              <div><small>Itens sem custo</small><strong>{totalSummary.missingCostItems}</strong></div>
-              <div><small>Margem dos custos registrados</small><strong>{percentLabel(totalSummary.margin)}</strong></div>
-            </div>
-            <p className="resultado-footnote">O resultado principal considera apenas custos históricos e confirmados. Custos estimados ficam separados até serem revisados; itens sem custo continuam pendentes e não são tratados como custo zero.</p>
-          </section>
+          <nav className="resultado-subtabs" aria-label="Abas da visão geral">
+            <button type="button" key="summary" className={overviewTab === 'summary' ? 'active' : ''} onClick={() => setOverviewTab('summary')}>Resumo do mês</button>
+            <button type="button" key="production" className={overviewTab === 'production' ? 'active' : ''} onClick={() => setOverviewTab('production')}>Produção do mês</button>
+            <button type="button" key="growth" className={overviewTab === 'growth' ? 'active' : ''} onClick={() => setOverviewTab('growth')}>Crescimento semestral</button>
+            <button type="button" key="recovery" className={overviewTab === 'recovery' ? 'active' : ''} onClick={() => setOverviewTab('recovery')}>Recuperação de caixa</button>
+            <button type="button" key="best_sellers" className={overviewTab === 'best_sellers' ? 'active' : ''} onClick={() => setOverviewTab('best_sellers')}>O que mais vende</button>
+            <button type="button" key="accumulated" className={overviewTab === 'accumulated' ? 'active' : ''} onClick={() => setOverviewTab('accumulated')}>Visão acumulada</button>
+          </nav>
+          {overviewTab === 'summary' && <>
+            <section className="resultado-period">
+                        <div><span className="eyebrow">PERÍODO DE ANÁLISE</span><h2>Resumo <em>mensal</em></h2></div>
+                        <label>Mês de referência<input type="month" value={month} onChange={event => setMonth(event.target.value)}/></label>
+                      </section>
+                      <section className="resultado-metrics">
+                        <Metric icon={CircleDollarSign} label="Faturamento do mês" value={money(monthSummary.revenue)} detail={monthSales.length + ' pedido(s)'}/>
+                        <Metric icon={Boxes} label="Custos históricos/confirmados" value={money(monthSummary.productionCost)} detail={monthSummary.estimatedCostItems + ' estimado(s) · ' + monthSummary.missingCostItems + ' pendente(s)'}/>
+                        <Metric icon={TrendingUp} label="Resultado parcial registrado" value={money(monthSummary.netProfit)} detail={'Margem ' + monthSummary.margin.toFixed(1).replace('.', ',') + '% · sem estimativas'}/>
+                        <Metric icon={Wallet} label="Caixa após pagamentos" value={money(monthSummary.cashBalance)} detail="Receita líquida menos valores pagos"/>
+                      </section>
+                      <ResultBanner title="Resultado do mês" summary={monthSummary}/>
+          </>}
+          {overviewTab === 'production' && <>
+            <section className="resultado-panel">
+                        <div className="resultado-panel-heading"><div><span className="eyebrow">CONTROLE DE FABRICAÇÃO</span><h2>Produção do <em>mês.</em></h2><p>Estes valores mostram o que foi fabricado e o custo histórico dos lotes. Não são somados novamente ao lucro: o custo entra no resultado quando a unidade é vendida.</p></div><button className="button button-outline" type="button" onClick={() => navigate("/adm/producao/lotes")}>Ver lotes e registrar</button></div>
+                        <div className="resultado-investment-stats"><div><small>Unidades produzidas</small><strong>{monthProducedUnits}</strong></div><div><small>Custo dos lotes produzidos</small><strong>{money(monthProducedCost)}</strong></div><div><small>Lotes concluídos</small><strong>{monthBatches.length}</strong></div></div>
+                      </section>
+          </>}
+          {overviewTab === 'growth' && <>
+            <section className="resultado-panel resultado-growth-panel">
+                        <div className="resultado-panel-heading">
+                          <div><span className="eyebrow">EVOLUÇÃO DA EMPRESA</span><h2>Crescimento <em>semestral.</em></h2>
+                            <p>Compare os seis meses selecionados com os seis meses imediatamente anteriores. Os custos estimados não entram no lucro líquido.</p>
+                          </div>
+                        </div>
+                        <div className={'resultado-growth-highlight ' + (sixMonthComparison.revenue.direction === 'positive' ? 'positive' : sixMonthComparison.revenue.direction === 'negative' ? 'negative' : 'neutral')}>
+                          {previousSixMonthSummary.revenue === 0
+                            ? 'Sem base de comparação ainda: não houve faturamento no semestre anterior.'
+                            : sixMonthComparison.revenue.direction === 'positive'
+                              ? `Cresceu ${signedPercent(sixMonthComparison.revenue.percentage)} em faturamento contra o semestre anterior.`
+                              : sixMonthComparison.revenue.direction === 'negative'
+                                ? `Caiu ${Math.abs(sixMonthComparison.revenue.percentage).toFixed(1).replace('.', ',')}% em faturamento contra o semestre anterior.`
+                                : 'O faturamento permaneceu igual ao semestre anterior.'}
+                        </div>
+                        <div className="resultado-growth-periods">
+                          <span><small>Semestre atual</small><strong>{formatPeriod(currentSixMonthSummary.startMonth, currentSixMonthSummary.endMonth)}</strong></span>
+                          <span><small>Semestre anterior</small><strong>{formatPeriod(previousSixMonthSummary.startMonth, previousSixMonthSummary.endMonth)}</strong></span>
+                        </div>
+                        <div className="resultado-growth-grid">
+                          <GrowthMetric label="Faturamento" indicator={sixMonthComparison.revenue}/>
+                          <GrowthMetric label="Pedidos" indicator={sixMonthComparison.orders} formatValue={value => Number(value).toLocaleString('pt-BR')}/>
+                          <GrowthMetric label="Ticket médio" indicator={sixMonthComparison.averageTicket}/>
+                          <GrowthMetric label="Unidades vendidas" indicator={sixMonthComparison.unitsSold} formatValue={value => Number(value).toLocaleString('pt-BR')}/>
+                          <GrowthMetric label="Lucro líquido" indicator={sixMonthComparison.netProfit}/>
+                          <GrowthMetric label="Margem líquida" indicator={sixMonthComparison.margin} formatValue={value => Number(value).toFixed(1).replace('.', ',') + '%'} />
+                          <GrowthMetric label="Média mensal de faturamento" indicator={sixMonthComparison.averageMonthlyRevenue}/>
+                        </div>
+                        {(currentSixMonthSummary.estimatedCostItems + currentSixMonthSummary.missingCostItems + previousSixMonthSummary.estimatedCostItems + previousSixMonthSummary.missingCostItems) > 0 &&
+                          <p className="resultado-growth-warning">Atenção: nos períodos comparados há {currentSixMonthSummary.estimatedCostItems + previousSixMonthSummary.estimatedCostItems} item(ns) com custo estimado e {currentSixMonthSummary.missingCostItems + previousSixMonthSummary.missingCostItems} sem custo registrado. Esses itens não entram no custo de produção nem no lucro principal.</p>}
+                        <div className="resultado-growth-history">
+                          <h3>Últimos 12 meses</h3>
+                          <p>Faturamento, pedidos e lucro líquido mês a mês, incluindo meses sem movimentação.</p>
+                          <div className="resultado-growth-table-wrap">
+                            <table className="resultado-growth-table">
+                              <thead><tr><th>Mês</th><th>Faturamento</th><th>Pedidos</th><th>Lucro líquido</th></tr></thead>
+                              <tbody>{monthlyFinancialData.map(row => <tr key={row.month}>
+                                <th scope="row">{shortMonthLabel(row.month)}</th>
+                                <td>{money(row.summary.revenue)}</td>
+                                <td>{row.orders}</td>
+                                <td className={row.summary.netProfit < 0 ? 'negative' : row.summary.netProfit > 0 ? 'positive' : ''}>{money(row.summary.netProfit)}</td>
+                              </tr>)}</tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </section>
+          </>}
+          {overviewTab === 'recovery' && <>
+            <section className="resultado-panel">
+                        <div className="resultado-panel-heading"><div><span className="eyebrow">RETORNO DO INVESTIMENTO</span><h2>Recuperação do <em>caixa.</em></h2><p>A recuperação considera o resultado acumulado depois dos custos de produção, taxas, fretes e despesas operacionais. Equipamentos ficam classificados separadamente.</p></div><strong>{money(totalSummary.recovered)} <small>recuperados</small></strong></div>
+                        <div className="resultado-progress"><span style={{ width: (totalSummary.investment ? Math.min(100, totalSummary.recovered / totalSummary.investment * 100) : 0) + '%' }}/></div>
+                        <div className="resultado-investment-stats"><div><small>Total investido</small><strong>{money(totalSummary.investment)}</strong></div><div><small>Falta recuperar</small><strong>{money(totalSummary.remainingInvestment)}</strong></div><div><small>Lucro líquido acumulado*</small><strong>{money(totalSummary.netProfit)}</strong></div></div>
+                        <p className="resultado-footnote">* Estimativa com base nos registros lançados. Compras de investimento não reduzem o lucro operacional, mas entram no controle de caixa e na recuperação do capital.</p>
+                      </section>
+          </>}
+          {overviewTab === 'best_sellers' && <>
+            <section className="resultado-panel">
+                        <div className="resultado-panel-heading"><div><span className="eyebrow">DESEMPENHO POR PRODUTO</span><h2>O que mais <em>vende.</em></h2></div><button className="button button-outline" onClick={() => setTab('costs')}>Configurar custos</button></div>
+                        {productPerformance.length ? <div className="resultado-product-list">{productPerformance.map(row => <article key={row.name}><div><strong>{row.name}</strong><small>{row.quantity} unidade(s) · receita {money(row.revenue)}</small></div><div className="resultado-product-profit"><strong>{row.hasMissingCost ? 'Custo pendente' : money(row.profit)}</strong><small>{row.hasMissingCost ? 'Cadastre o custo' : 'Lucro antes de taxas/frete'}</small></div></article>)}</div> : <div className="empty-state">Não há vendas registradas neste mês.</div>}
+                      </section>
+          </>}
+          {overviewTab === 'accumulated' && <>
+            <section className="resultado-panel">
+                        <div className="resultado-panel-heading"><div><span className="eyebrow">HISTÓRICO</span><h2>Visão <em>acumulada.</em></h2></div><button className="button button-outline" onClick={backfillCosts} disabled={busy}>Estimar custos sem histórico</button></div>
+                        <ResultBanner title="Resultado acumulado" summary={totalSummary}/>
+                        <div className="resultado-investment-stats">
+                          <div><small>Receita líquida</small><strong>{money(totalSummary.revenue - totalSummary.fees - totalSummary.shipping)}</strong></div>
+                          <div><small>Resultado com custos registrados</small><strong>{money(totalSummary.netProfit)}</strong></div>
+                          <div><small>Custos estimados (fora do resultado)</small><strong>{money(totalSummary.estimatedProductionCost)}</strong></div>
+                          <div><small>Itens estimados</small><strong>{totalSummary.estimatedCostItems}</strong></div>
+                          <div><small>Itens sem custo</small><strong>{totalSummary.missingCostItems}</strong></div>
+                          <div><small>Margem dos custos registrados</small><strong>{percentLabel(totalSummary.margin)}</strong></div>
+                        </div>
+                        <p className="resultado-footnote">O resultado principal considera apenas custos históricos e confirmados. Custos estimados ficam separados até serem revisados; itens sem custo continuam pendentes e não são tratados como custo zero.</p>
+                      </section>
+          </>}
         </>}
 
         {tab === 'costs' && <>
