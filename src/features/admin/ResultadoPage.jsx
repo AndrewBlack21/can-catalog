@@ -78,7 +78,7 @@ export default function ResultadoPage() {
   function setTab(nextTab) {
     setSearchParams(nextTab === 'overview' ? {} : { aba: nextTab });
   }
-  const loadedTabs = useRef(new Set());
+  const loadedResources = useRef(new Set());
   const loadRequestId = useRef(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -88,79 +88,65 @@ export default function ResultadoPage() {
 
   const loadData = useCallback(async (targetTab = tab, force = false) => {
     const requestId = ++loadRequestId.current;
-    if (!force && loadedTabs.current.has(targetTab)) {
+    const resourcesByTab = {
+      overview: ['sales', 'expenses', 'batches'],
+      costs: ['products', 'costs'],
+      analysis: ['products', 'costs', 'sales', 'profiles', 'printers', 'filaments'],
+      expenses: ['expenses'],
+      sales: ['sales']
+    };
+    const resources = resourcesByTab[targetTab] || resourcesByTab.overview;
+
+    if (force) resources.forEach(resource => loadedResources.current.delete(resource));
+    const missing = resources.filter(resource => !loadedResources.current.has(resource));
+    if (!missing.length) {
       setError('');
       setLoading(false);
       return;
     }
 
+    const queries = {
+      products: () => supabase.from('products').select('id,name,price,price_mode,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
+      costs: () => supabase.from('product_cost_versions').select('*').order('effective_from', { ascending: false }),
+      sales: () => supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source,unit_cost_confirmed_at)').order('sold_at', { ascending: false }).limit(1500),
+      expenses: () => supabase.from('can_expenses').select('id,title,category,supplier,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type,description').order('purchase_date', { ascending: false }).limit(1500),
+      batches: () => supabase.from('production_batches').select('id,produced_at,quantity,total_cost,status').order('produced_at', { ascending: false }).limit(1500),
+      profiles: () => supabase.from('product_production_profiles').select('*').order('effective_from', { ascending: false }),
+      printers: () => supabase.from('printers').select('*'),
+      filaments: () => supabase.from('filament_types').select('*')
+    };
+
     setLoading(true);
     setError('');
-
     try {
-      if (targetTab === 'overview') {
-        const results = await Promise.all([
-          supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source,unit_cost_confirmed_at)').order('sold_at', { ascending: false }).limit(1500),
-          supabase.from('can_expenses').select('id,title,category,supplier,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type,description').order('purchase_date', { ascending: false }).limit(1500),
-          supabase.from('production_batches').select('id,produced_at,quantity,total_cost,status').order('produced_at', { ascending: false }).limit(1500)
-        ]);
-        const failed = results.find(result => result.error);
-        if (failed) throw failed.error;
-        setSales(results[0].data || []);
-        setExpenses(results[1].data || []);
-        setBatches(results[2].data || []);
-      }
+      const results = await Promise.all(missing.map(resource => queries[resource]()));
+      let requiredError = null;
 
-      if (targetTab === 'costs') {
-        const results = await Promise.all([
-          supabase.from('products').select('id,name,price,price_mode,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
-          supabase.from('product_cost_versions').select('*').order('effective_from', { ascending: false })
-        ]);
-        const failed = results.find(result => result.error);
-        if (failed) throw failed.error;
-        setProducts(results[0].data || []);
-        setCosts(results[1].data || []);
-      }
-
-      if (targetTab === 'analysis') {
-        const results = await Promise.all([
-          supabase.from('products').select('id,name,price,price_mode,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
-          supabase.from('product_cost_versions').select('*').order('effective_from', { ascending: false }),
-          supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source,unit_cost_confirmed_at)').order('sold_at', { ascending: false }).limit(1500),
-          supabase.from('product_production_profiles').select('*').order('effective_from', { ascending: false }),
-          supabase.from('printers').select('*'),
-          supabase.from('filament_types').select('*')
-        ]);
-        const failed = results.slice(0, 3).find(result => result.error);
-        if (failed) throw failed.error;
-        setProducts(results[0].data || []);
-        setCosts(results[1].data || []);
-        setSales(results[2].data || []);
-        // As configurações automáticas são opcionais: a análise mantém a ficha manual como reserva.
-        if (!results.slice(3).some(result => result.error)) {
-          setProductionProfiles(results[3].data || []);
-          setPrinters(results[4].data || []);
-          setFilaments(results[5].data || []);
-        } else {
-          setProductionProfiles([]);
-          setPrinters([]);
-          setFilaments([]);
+      results.forEach((result, index) => {
+        const resource = missing[index];
+        if (result.error) {
+          if (['profiles', 'printers', 'filaments'].includes(resource)) {
+            if (resource === 'profiles') setProductionProfiles([]);
+            if (resource === 'printers') setPrinters([]);
+            if (resource === 'filaments') setFilaments([]);
+            return;
+          }
+          requiredError = requiredError || result.error;
+          return;
         }
-      }
 
-      if (targetTab === 'expenses') {
-        const result = await supabase.from('can_expenses').select('id,title,category,supplier,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type,description').order('purchase_date', { ascending: false }).limit(1500);
-        if (result.error) throw result.error;
-        setExpenses(result.data || []);
-      }
+        if (resource === 'products') setProducts(result.data || []);
+        if (resource === 'costs') setCosts(result.data || []);
+        if (resource === 'sales') setSales(result.data || []);
+        if (resource === 'expenses') setExpenses(result.data || []);
+        if (resource === 'batches') setBatches(result.data || []);
+        if (resource === 'profiles') setProductionProfiles(result.data || []);
+        if (resource === 'printers') setPrinters(result.data || []);
+        if (resource === 'filaments') setFilaments(result.data || []);
+        loadedResources.current.add(resource);
+      });
 
-      if (targetTab === 'sales') {
-        const result = await supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source,unit_cost_confirmed_at)').order('sold_at', { ascending: false }).limit(1500);
-        if (result.error) throw result.error;
-        setSales(result.data || []);
-      }
-
-      loadedTabs.current.add(targetTab);
+      if (requiredError) throw requiredError;
     } catch (loadError) {
       if (requestId === loadRequestId.current) {
         setError('Não foi possível carregar os dados financeiros. ' + (loadError?.message || 'Tente novamente.'));
@@ -243,7 +229,7 @@ export default function ResultadoPage() {
     };
     const { error: saveError } = await supabase.from('product_cost_versions').upsert(payload, { onConflict: 'product_id,effective_from' });
     if (saveError) setError('Não foi possível salvar o custo. ' + saveError.message);
-    else { const wasEditing = Boolean(editingCostId); setCostForm(blankCost()); setEditingCostId(null); loadedTabs.current.delete('analysis'); await loadData('costs', true); setNotice(wasEditing ? 'Ficha de custo atualizada. Vendas antigas mantêm o custo histórico já gravado.' : 'Ficha de custo salva. O preço de venda não foi alterado.'); }
+    else { const wasEditing = Boolean(editingCostId); setCostForm(blankCost()); setEditingCostId(null); loadedResources.current.delete('costs'); await loadData('costs'); setNotice(wasEditing ? 'Ficha de custo atualizada. Vendas antigas mantêm o custo histórico já gravado.' : 'Ficha de custo salva. O preço de venda não foi alterado.'); }
     setBusy(false);
   }
 
@@ -280,7 +266,7 @@ export default function ResultadoPage() {
       description: expenseForm.description.trim() || null, created_by: authData.user.id
     });
     if (saveError) setError('Não foi possível registrar a despesa. ' + saveError.message);
-    else { setExpenseForm(blankExpense()); loadedTabs.current.delete('overview'); await loadData('expenses', true); setNotice('Despesa registrada.'); }
+    else { setExpenseForm(blankExpense()); loadedResources.current.delete('expenses'); await loadData('expenses'); setNotice('Despesa registrada.'); }
     setBusy(false);
   }
 
@@ -290,7 +276,7 @@ export default function ResultadoPage() {
     setBusy(true); setError(''); setNotice('');
     const { error: updateError } = await supabase.from('sales').update({ fee_amount: fee, shipping_cost: shipping }).eq('id', sale.id);
     if (updateError) setError('Não foi possível atualizar a venda: ' + updateError.message);
-    else { loadedTabs.current.delete('overview'); await loadData('sales', true); setNotice('Taxa/frete atualizado para esta venda.'); }
+    else { loadedResources.current.delete('sales'); await loadData('sales'); setNotice('Taxa/frete atualizado para esta venda.'); }
     setBusy(false);
   }
 
@@ -313,7 +299,7 @@ export default function ResultadoPage() {
       }).eq('id', item.id);
       if (updateError) { setError('Falha ao preencher um item: ' + updateError.message); failed = true; break; }
     }
-    loadedTabs.current.delete('overview'); await loadData('sales', true); setBusy(false);
+    loadedResources.current.delete('sales'); await loadData('sales'); setBusy(false);
     if (!failed) setNotice(candidates.length + ' item(ns) receberam custo estimado. Revise cada valor e confirme somente após validar o custo real.');
   }
 
