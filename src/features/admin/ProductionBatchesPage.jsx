@@ -51,7 +51,7 @@ export default function ProductionBatchesPage() {
 
   const selectedProduct = products.find(product => product.id === form.product_id);
   const selectedDetails = detailsOf(selectedProduct);
-  const productProfiles = profiles.filter(profile => profile.product_id === form.product_id && profile.printers?.active !== false && profile.filament_types?.active !== false);
+  const productProfiles = profiles.filter(profile => profile.product_id === form.product_id && profile.effective_from <= form.produced_at && profile.printers?.active !== false && profile.filament_types?.active !== false);
   const selectedProfile = productProfiles.find(profile => profile.id === form.profile_id) || null;
   const estimate = useMemo(() => {
     if (!selectedProfile) return null;
@@ -70,7 +70,7 @@ export default function ProductionBatchesPage() {
   const totalProducedCost = activeBatches.reduce((sum, batch) => sum + Number(batch.total_cost || 0), 0);
 
   function changeProduct(productId) {
-    const firstProfile = profiles.find(profile => profile.product_id === productId && profile.active && profile.printers?.active !== false && profile.filament_types?.active !== false);
+    const firstProfile = profiles.find(profile => profile.product_id === productId && profile.active && profile.effective_from <= form.produced_at && profile.printers?.active !== false && profile.filament_types?.active !== false);
     setForm(current => ({ ...current, product_id: productId, profile_id: firstProfile?.id || '' }));
   }
 
