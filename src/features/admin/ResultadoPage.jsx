@@ -154,7 +154,7 @@ export default function ResultadoPage() {
           <button className="sales-back" type="button" onClick={() => navigate('/adm/painel')}><ArrowLeft size={15}/> Painel administrativo</button>
           <span className="eyebrow"><BarChart3 size={14}/> GESTÃO FINANCEIRA</span>
           <h1>Resultado<br/><em>da CAN.</em></h1>
-          <p>Entenda o lucro real, os custos de produção e quanto do investimento já retornou.</p>
+          <p>Acompanhe vendas, custo das peças, despesas, investimentos e saldo de caixa em um só lugar.</p>
         </div>
         <div className="admin-title-actions">
           <button className="button button-outline" type="button" onClick={() => navigate("/adm/producao")}><Printer size={15}/> Configurar produção</button>
@@ -183,10 +183,10 @@ export default function ResultadoPage() {
             <Metric icon={Wallet} label="Caixa após pagamentos" value={money(monthSummary.cashBalance)} detail="Receita líquida menos valores pagos"/>
           </section>
           <section className="resultado-panel">
-            <div className="resultado-panel-heading"><div><span className="eyebrow">RETORNO DO INVESTIMENTO</span><h2>Recuperação do <em>caixa.</em></h2><p>Equipamentos e investimentos ficam separados do custo unitário das peças.</p></div><strong>{money(totalSummary.recovered)} <small>recuperados</small></strong></div>
+            <div className="resultado-panel-heading"><div><span className="eyebrow">RETORNO DO INVESTIMENTO</span><h2>Recuperação do <em>caixa.</em></h2><p>A recuperação considera o resultado acumulado depois dos custos de produção, taxas, fretes e despesas operacionais. Equipamentos ficam classificados separadamente.</p></div><strong>{money(totalSummary.recovered)} <small>recuperados</small></strong></div>
             <div className="resultado-progress"><span style={{ width: (totalSummary.investment ? Math.min(100, totalSummary.recovered / totalSummary.investment * 100) : 0) + '%' }}/></div>
             <div className="resultado-investment-stats"><div><small>Total investido</small><strong>{money(totalSummary.investment)}</strong></div><div><small>Falta recuperar</small><strong>{money(totalSummary.remainingInvestment)}</strong></div><div><small>Lucro real acumulado*</small><strong>{money(totalSummary.netProfit)}</strong></div></div>
-            <p className="resultado-footnote">* Resultado acumulado das vendas registradas, antes de despesas operacionais gerais. O retorno considera faturamento menos taxas e fretes.</p>
+            <p className="resultado-footnote">* Estimativa com base nos registros lançados. Compras de investimento não reduzem o lucro operacional, mas entram no controle de caixa e na recuperação do capital.</p>
           </section>
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">DESEMPENHO POR PRODUTO</span><h2>O que mais <em>vende.</em></h2></div><button className="button button-outline" onClick={() => setTab('costs')}>Configurar custos</button></div>
@@ -200,7 +200,7 @@ export default function ResultadoPage() {
 
         {tab === 'costs' && <>
           <section className="resultado-panel">
-            <div className="resultado-panel-heading"><div><span className="eyebrow">FICHA DE CUSTO</span><h2>Quanto custa <em>produzir?</em></h2><p>Cadastre cada componente. A soma forma o custo unitário, sem alterar o preço de venda.</p></div></div>
+            <div className="resultado-panel-heading"><div><span className="eyebrow">FICHA DE CUSTO</span><h2>Quanto custa <em>produzir?</em></h2><p>Use esta ficha apenas para custos manuais. Se o produto já tem uma ficha automática em Configuração de Produção, não informe o filamento novamente: isso duplicaria o custo. A vigência define a partir de quando este custo vale.</p></div></div>
             <form className="resultado-form" onSubmit={saveCost}>
               <label className="full">Produto<select value={costForm.product_id} onChange={e => setCostForm(current => ({ ...current, product_id: e.target.value }))} required><option value="">Selecione um produto</option>{products.map(product => <option value={product.id} key={product.id}>{product.name}</option>)}</select></label>
               <label>Vigência a partir de<input type="month" value={costForm.effective_from.slice(0, 7)} onChange={e => setCostForm(current => ({ ...current, effective_from: e.target.value + '-01' }))} required/></label>
@@ -222,7 +222,7 @@ export default function ResultadoPage() {
 
         {tab === 'expenses' && <>
           <section className="resultado-panel">
-            <div className="resultado-panel-heading"><div><span className="eyebrow">ENTRADAS DE CAIXA</span><h2>Compras e <em>investimentos.</em></h2><p>Classifique impressoras e equipamentos como investimento; materiais e despesas do dia a dia como operacionais.</p></div></div>
+            <div className="resultado-panel-heading"><div><span className="eyebrow">COMPRAS E SAÍDAS</span><h2>Compras e <em>investimentos.</em></h2><p>Os registros desta área usam a mesma base da aba Gastos. Classifique equipamentos como investimento e materiais/consumo como despesa operacional para evitar duplicidade.</p></div><button type="button" className="button button-outline" onClick={() => navigate("/adm/gastos")}>Gerenciar todos os gastos</button></div>
             <form className="resultado-form" onSubmit={saveExpense}>
               <label className="full">Descrição<input value={expenseForm.title} onChange={e => setExpenseForm(current => ({ ...current, title: e.target.value }))} required placeholder="Ex.: Bambu Lab A1, bobina PLA, caixas..."/></label>
               <label>Tipo<select value={expenseForm.expense_type} onChange={e => setExpenseForm(current => ({ ...current, expense_type: e.target.value }))}><option value="operational">Despesa operacional</option><option value="investment">Investimento / equipamento</option></select></label>
@@ -246,7 +246,7 @@ export default function ResultadoPage() {
 
         {tab === 'sales' && <>
           <section className="resultado-panel">
-            <div className="resultado-panel-heading"><div><span className="eyebrow">VENDAS REGISTRADAS</span><h2>Taxas e <em>fretes.</em></h2><p>Informe os custos efetivos de cada pedido para apurar o lucro líquido. O valor vendido permanece intacto.</p></div><label className="resultado-month-picker">Mês<input type="month" value={month} onChange={e => setMonth(e.target.value)}/></label></div>
+            <div className="resultado-panel-heading"><div><span className="eyebrow">VENDAS REGISTRADAS</span><h2>Taxas e <em>fretes.</em></h2><p>O valor vendido permanece intacto. Taxas e fretes reduzem o lucro e o caixa; informe apenas o custo efetivamente pago pela empresa.</p></div><label className="resultado-month-picker">Mês<input type="month" value={month} onChange={e => setMonth(e.target.value)}/></label></div>
             {monthSales.length ? <div className="resultado-sales-list">{monthSales.map(sale => <SaleCostEditor key={sale.id} sale={sale} busy={busy} onSave={updateSaleCost}/>)}</div> : <div className="empty-state">Nenhuma venda neste mês.</div>}
           </section>
         </>}
