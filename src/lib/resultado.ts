@@ -15,12 +15,12 @@ export function calculateFinancialSummary({ sales = [], expenses = [], items = [
     const installmentsPaid = Math.min(count, Number(item.installments_paid || 0));
     return sum + (item.payment_method === 'credit' ? amount * installmentsPaid / count : amount);
   }, 0);
-  const revenueAfterSalesCosts = revenue - fees - shipping - productionCost - operationalExpenses;
+  const cashBeforeExpenses = revenue - fees - shipping;
   return {
     revenue, fees, shipping, productionCost, operationalExpenses, grossProfit, netProfit, investment,
-    recovered: Math.min(Math.max(0, revenueAfterSalesCosts), investment),
-    remainingInvestment: Math.max(0, investment - revenueAfterSalesCosts),
-    cashBalance: revenueAfterSalesCosts - paid,
+    recovered: Math.min(Math.max(0, netProfit), investment),
+    remainingInvestment: Math.max(0, investment - netProfit),
+    cashBalance: cashBeforeExpenses - paid,
     margin: revenue > 0 ? netProfit / revenue * 100 : 0,
     missingCostItems: items.filter(item => item.unit_cost_snapshot == null).length,
   };
