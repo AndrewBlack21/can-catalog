@@ -106,14 +106,14 @@ export default function ResultadoPage() {
     }
 
     const queries = {
-      products: () => supabase.from('products').select('id,name,price,price_mode,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
-      costs: () => supabase.from('product_cost_versions').select('*').order('effective_from', { ascending: false }),
-      sales: () => supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source,unit_cost_confirmed_at)').order('sold_at', { ascending: false }).limit(1500),
-      expenses: () => supabase.from('can_expenses').select('id,title,category,supplier,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type,description').order('purchase_date', { ascending: false }).limit(1500),
+      products: () => supabase.from('products').select('id,name,price,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
+      costs: () => supabase.from('product_cost_versions').select('id,product_id,effective_from,filament_cost,packaging_cost,glue_cost,energy_cost,other_cost,notes,unit_cost').order('effective_from', { ascending: false }),
+      sales: () => supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source)').order('sold_at', { ascending: false }).limit(1500),
+      expenses: () => supabase.from('can_expenses').select('id,title,category,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type').order('purchase_date', { ascending: false }).limit(1500),
       batches: () => supabase.from('production_batches').select('id,produced_at,quantity,total_cost,status').order('produced_at', { ascending: false }).limit(1500),
-      profiles: () => supabase.from('product_production_profiles').select('*').order('effective_from', { ascending: false }),
-      printers: () => supabase.from('printers').select('*'),
-      filaments: () => supabase.from('filament_types').select('*')
+      profiles: () => supabase.from('product_production_profiles').select('product_id,active,is_default,effective_from,printer_id,filament_type_id,waste_percent,labor_minutes,labor_hour_cost,packaging_cost,glue_cost,other_cost').order('effective_from', { ascending: false }),
+      printers: () => supabase.from('printers').select('id,power_watts,kwh_price,machine_hour_cost'),
+      filaments: () => supabase.from('filament_types').select('id,spool_weight_g,spool_price')
     };
 
     setLoading(true);
