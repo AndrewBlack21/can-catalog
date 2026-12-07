@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, security/hardening]
+    branches: [main, security/hardening, feature/redesign-admin]
   pull_request:
 
 permissions:
