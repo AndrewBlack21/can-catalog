@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import AdminToaster from '../../components/ui/AdminToaster.jsx';
 import {
   LayoutDashboard,
   Package,
@@ -85,6 +86,7 @@ export default function AdminLayout() {
         </header>
         <main className="admin-content"><Outlet /></main>
       </div>
+      <AdminToaster />
     </div>
   );
 }
