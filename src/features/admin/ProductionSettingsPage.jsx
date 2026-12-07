@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Cpu, Plus, Save, Settings2, Trash2, Power } from 'lucide-react';
 import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
+import { calculateProductionUnitCost } from '../../lib/production.js';
 import '../../styles/resultado.css';
 
 const monthStart = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 7) + '-01'; };
@@ -109,16 +110,21 @@ export default function ProductionSettingsPage() {
   const selectedDetails = selectedProduct && detailsOf(selectedProduct);
   const estimate = useMemo(() => {
     const filament = filaments.find(item => item.id === profileForm.filament_type_id);
-    if (!filament || !selectedDetails || Number(filament.spool_weight_g) <= 0) return null;
-    const grams = Number(selectedDetails.filament_weight_g || 0) * (1 + Number(profileForm.waste_percent || 0) / 100);
-    const hours = Number(selectedDetails.print_time_hours || 0) + Number(selectedDetails.print_time_minutes || 0) / 60;
     const printer = printers.find(item => item.id === profileForm.printer_id);
-    if (!printer) return null;
-    return grams * Number(filament.spool_price) / Number(filament.spool_weight_g)
-      + hours * Number(printer.power_watts) / 1000 * Number(printer.kwh_price)
-      + hours * Number(printer.machine_hour_cost)
-      + Number(profileForm.labor_minutes || 0) / 60 * Number(profileForm.labor_hour_cost || 0)
-      + Number(profileForm.packaging_cost || 0) + Number(profileForm.glue_cost || 0) + Number(profileForm.other_cost || 0);
+    if (!filament || !printer || !selectedDetails) return null;
+    return calculateProductionUnitCost({
+      details: selectedDetails,
+      profile: {
+        waste_percent: profileForm.waste_percent,
+        labor_minutes: profileForm.labor_minutes,
+        labor_hour_cost: profileForm.labor_hour_cost,
+        packaging_cost: profileForm.packaging_cost,
+        glue_cost: profileForm.glue_cost,
+        other_cost: profileForm.other_cost,
+      },
+      printer,
+      filament,
+    })?.unitCost ?? null;
   }, [filaments, profileForm, printers, selectedDetails]);
 
   return <>
@@ -159,7 +165,7 @@ export default function ProductionSettingsPage() {
           <label>Trabalho manual (minutos)<input type="number" min="0" step="0.1" value={profileForm.labor_minutes} onChange={e => setProfileForm(v => ({ ...v, labor_minutes: e.target.value }))}/></label>
           <label>Mão de obra (R$/hora)<input type="number" min="0" step="0.01" value={profileForm.labor_hour_cost} onChange={e => setProfileForm(v => ({ ...v, labor_hour_cost: e.target.value }))}/></label>
           {selectedDetails && <div className="resultado-cost-preview full"><small>Dados do cadastro do produto</small><strong>{selectedDetails.filament_weight_g || 0} g · {Number(selectedDetails.print_time_hours || 0) + Number(selectedDetails.print_time_minutes || 0) / 60} h de impressão</strong></div>}
-          {estimate != null && <div className="resultado-cost-preview full"><small>Custo automático estimado por peça</small><strong>{money(estimate)}</strong></div>}
+          {estimate != null && <div className="resultado-cost-preview full"><small>Estimativa local por peça (o banco confirma o custo ao salvar)</small><strong>{money(estimate)}</strong></div>}
           <label className="full">Observações<input value={profileForm.notes} onChange={e => setProfileForm(v => ({ ...v, notes: e.target.value }))} placeholder="Ex.: perfil de qualidade, bico ou acabamento"/></label>
           <button className="button button-primary" disabled={busy || !printers.length || !filaments.length}><Save size={16}/> Salvar ficha de produção</button>
         </form>
