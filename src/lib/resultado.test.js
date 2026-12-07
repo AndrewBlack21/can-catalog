@@ -65,6 +65,11 @@ describe('cost history', () => {
     expect(getEffectiveCost(versions, 'p1', '2026-04-10').unit_cost).toBe(14);
   });
 
+  it('keeps date-only values in their calendar month', () => {
+    expect(monthKey('2026-12-01')).toBe('2026-12');
+    expect(monthKey('2026-11-30')).toBe('2026-11');
+  });
+
   it('formats month keys consistently', () => {
     expect(monthKey('2026-12-03T10:00:00.000Z')).toMatch(/^2026-\d{2}$/);
   });
