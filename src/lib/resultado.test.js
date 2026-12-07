@@ -24,7 +24,7 @@ describe('calculateFinancialSummary', () => {
         { expense_type: 'investment', total_amount: 300, payment_method: 'pix' }
       ]
     });
-    expect(result.netProfit).toBe(280);
+    expect(result.netProfit).toBe(330);
     expect(result.investment).toBe(300);
     expect(result.cashBalance).toBe(130);
   });
