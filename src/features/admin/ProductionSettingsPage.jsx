@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Cpu, Plus, Save, Settings2 } from 'lucide-react';
+import { ArrowLeft, Cpu, Plus, Save, Settings2, Trash2, Power } from 'lucide-react';
 import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
 import '../../styles/resultado.css';
@@ -86,6 +86,25 @@ export default function ProductionSettingsPage() {
     setBusy(false);
   }
 
+  async function removeProfile(profile) {
+    if (!window.confirm('Remover a ficha de produção de "' + (profile.products?.name || 'produto') + '" nesta impressora? Os custos já gravados nas vendas não serão alterados.')) return;
+    setBusy(true); setError(''); setNotice('');
+    const { error: deleteError } = await supabase.from('product_production_profiles').delete().eq('id', profile.id);
+    if (deleteError) setError('Não foi possível remover a ficha: ' + deleteError.message);
+    else { await loadData(); setNotice('Ficha de produção removida. O histórico de vendas foi preservado.'); }
+    setBusy(false);
+  }
+
+  async function togglePrinter(printer) {
+    const nextActive = !printer.active;
+    if (!nextActive && !window.confirm('Desativar "' + (printer.brand ? printer.brand + ' ' : '') + (printer.model || printer.name) + '"? Os perfis e custos históricos serão preservados.')) return;
+    setBusy(true); setError(''); setNotice('');
+    const { error: updateError } = await supabase.from('printers').update({ active: nextActive }).eq('id', printer.id);
+    if (updateError) setError('Não foi possível atualizar a impressora: ' + updateError.message);
+    else { await loadData(); setNotice(nextActive ? 'Impressora reativada.' : 'Impressora desativada.'); }
+    setBusy(false);
+  }
+
   const selectedProduct = products.find(item => item.id === profileForm.product_id);
   const selectedDetails = selectedProduct && detailsOf(selectedProduct);
   const estimate = useMemo(() => {
@@ -123,7 +142,7 @@ export default function ProductionSettingsPage() {
           <label className="full">Observações<input value={printerForm.notes} onChange={e => setPrinterForm(v => ({ ...v, notes: e.target.value }))} placeholder="Opcional"/></label>
           <button className="button button-primary" disabled={busy}><Plus size={16}/> Cadastrar impressora</button>
         </form>
-        {printers.length > 0 && <div className="resultado-cost-list">{printers.map(printer => <article key={printer.id}><div><strong>{printer.brand ? printer.brand + ' · ' : ''}{printer.model || printer.name} · {printer.printer_type || 'FDM'}</strong><small>{printer.power_watts} W · {money(printer.kwh_price)}/kWh · {money(printer.machine_hour_cost)}/hora · {printer.active ? 'Ativa' : 'Inativa'}</small></div></article>)}</div>}
+        {printers.length > 0 && <div className="resultado-cost-list">{printers.map(printer => <article key={printer.id}><div><strong>{printer.brand ? printer.brand + ' · ' : ''}{printer.model || printer.name} · {printer.printer_type || 'FDM'}</strong><small>{printer.power_watts} W · {money(printer.kwh_price)}/kWh · {money(printer.machine_hour_cost)}/hora · {printer.active ? 'Ativa' : 'Inativa'}</small></div><button type="button" className="button button-outline" disabled={busy} onClick={() => void togglePrinter(printer)}><Power size={14}/>{printer.active ? 'Desativar' : 'Reativar'}</button></article>)}</div>}
       </section>
       <section className="resultado-panel">
         <div className="resultado-panel-heading"><div><span className="eyebrow">FICHA TÉCNICA AUTOMÁTICA</span><h2>Vincular produto e <em>máquina.</em></h2><p>O peso e o tempo vêm do cadastro do produto. O custo é calculado com a bobina e a impressora selecionadas.</p></div></div>
@@ -149,7 +168,7 @@ export default function ProductionSettingsPage() {
       </section>
       <section className="resultado-panel">
         <div className="resultado-panel-heading"><div><span className="eyebrow">HISTÓRICO DE CONFIGURAÇÕES</span><h2>Perfis de <em>produção.</em></h2><p>Alterações futuras criam uma nova vigência e não reescrevem os custos das vendas antigas.</p></div></div>
-        {profiles.length ? <div className="resultado-cost-list">{profiles.map(profile => <article key={profile.id}><div><strong>{profile.products?.name || 'Produto'} · {profile.printers?.name || 'Impressora'}</strong><small>{profile.filament_types?.name || 'Filamento'} · Vigente desde {new Date(profile.effective_from + 'T12:00:00').toLocaleDateString('pt-BR')} · Desperdício {profile.waste_percent}% · {profile.is_default ? 'Padrão' : 'Alternativa'}</small></div></article>)}</div> : <div className="empty-state">Nenhuma ficha automática cadastrada.</div>}
+        {profiles.length ? <div className="resultado-cost-list">{profiles.map(profile => <article key={profile.id}><div><strong>{profile.products?.name || 'Produto'} · {profile.printers?.name || 'Impressora'}</strong><small>{profile.filament_types?.name || 'Filamento'} · Vigente desde {new Date(profile.effective_from + 'T12:00:00').toLocaleDateString('pt-BR')} · Desperdício {profile.waste_percent}% · {profile.is_default ? 'Padrão' : 'Alternativa'}</small></div><button type="button" className="admin-delete-button" aria-label="Remover perfil de produção" title="Remover perfil" disabled={busy} onClick={() => void removeProfile(profile)}><Trash2 size={15}/></button></article>)}</div> : <div className="empty-state">Nenhuma ficha automática cadastrada.</div>}
       </section>
       <section className="resultado-panel">
         <div className="resultado-panel-heading"><div><span className="eyebrow">PRÓXIMO PASSO</span><h2>Dados completos do <em>produto.</em></h2><p>Para calcular corretamente, mantenha o peso e o tempo de impressão atualizados em cada produto e o preço real de cada bobina no cadastro de filamentos.</p></div></div>
