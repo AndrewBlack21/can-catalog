@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BarChart3, Boxes, CalendarDays, CircleAlert, CircleDollarSign, Coins, Package, Pencil, Plus, Printer, PackagePlus, RefreshCw, Save, TrendingDown, TrendingUp, Wallet, X } from 'lucide-react';
 import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
@@ -71,7 +71,13 @@ export default function ResultadoPage() {
   const [editingCostId, setEditingCostId] = useState(null);
   const [expenseForm, setExpenseForm] = useState(blankExpense);
   const [month, setMonth] = useState(currentMonth);
-  const [tab, setTab] = useState('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('aba');
+  const validTabs = ['overview', 'costs', 'analysis', 'expenses', 'sales'];
+  const tab = validTabs.includes(requestedTab) ? requestedTab : 'overview';
+  function setTab(nextTab) {
+    setSearchParams(nextTab === 'overview' ? {} : { aba: nextTab });
+  }
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
