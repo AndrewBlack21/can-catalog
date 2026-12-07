@@ -1,4 +1,5 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
+import AdminLayout from './AdminLayout.jsx';
 import useAdminSession from './useAdminSession.js';
 import '../../styles/admin-ui.css';
 
@@ -11,5 +12,5 @@ export default function RequireAdmin() {
 
   if (!isAdmin) return <Navigate to="/adm" replace />;
 
-  return <div className="admin-shell"><Outlet /></div>;
+  return <div className="admin-shell"><AdminLayout /></div>;
 }
