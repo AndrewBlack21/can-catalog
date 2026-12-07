@@ -44,7 +44,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = ''
-AS $
+AS $$
 BEGIN
   IF NEW.is_default THEN
     UPDATE public.product_production_profiles
@@ -53,7 +53,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.set_default_product_production_profile() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS product_production_profile_default ON public.product_production_profiles;
