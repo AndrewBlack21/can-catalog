@@ -79,6 +79,7 @@ export default function ResultadoPage() {
     setSearchParams(nextTab === 'overview' ? {} : { aba: nextTab });
   }
   const loadedTabs = useRef(new Set());
+  const loadRequestId = useRef(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -86,7 +87,9 @@ export default function ResultadoPage() {
   const navigate = useNavigate();
 
   const loadData = useCallback(async (targetTab = tab, force = false) => {
+    const requestId = ++loadRequestId.current;
     if (!force && loadedTabs.current.has(targetTab)) {
+      setError('');
       setLoading(false);
       return;
     }
@@ -159,9 +162,11 @@ export default function ResultadoPage() {
 
       loadedTabs.current.add(targetTab);
     } catch (loadError) {
-      setError('Não foi possível carregar os dados financeiros. ' + (loadError?.message || 'Tente novamente.'));
+      if (requestId === loadRequestId.current) {
+        setError('Não foi possível carregar os dados financeiros. ' + (loadError?.message || 'Tente novamente.'));
+      }
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current) setLoading(false);
     }
   }, [tab]);
 
