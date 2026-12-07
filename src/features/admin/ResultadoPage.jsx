@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BarChart3, Boxes, CalendarDays, CircleAlert, CircleDollarSign, Coins, Package, Pencil, Plus, Printer, PackagePlus, RefreshCw, Save, TrendingDown, TrendingUp, Wallet, X } from 'lucide-react';
 import Header from '../../components/Header.jsx';
@@ -78,46 +78,94 @@ export default function ResultadoPage() {
   function setTab(nextTab) {
     setSearchParams(nextTab === 'overview' ? {} : { aba: nextTab });
   }
+  const loadedTabs = useRef(new Set());
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const navigate = useNavigate();
 
-  const loadData = useCallback(async () => {
-    setLoading(true); setError('');
-    const results = await Promise.all([
-      supabase.from('products').select('id,name,price,price_mode,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
-      supabase.from('product_cost_versions').select('*').order('effective_from', { ascending: false }),
-      supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source,unit_cost_confirmed_at)').order('sold_at', { ascending: false }).limit(1500),
-      supabase.from('can_expenses').select('id,title,category,supplier,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type,description').order('purchase_date', { ascending: false }).limit(1500),
-      supabase.from('production_batches').select('id,produced_at,quantity,total_cost,status').order('produced_at', { ascending: false }).limit(1500)
-    ]);
-    const failed = results.find(result => result.error);
-    if (failed) setError('Não foi possível carregar os dados financeiros. ' + failed.error.message);
-    else {
-      setProducts(results[0].data || []);
-      setCosts(results[1].data || []);
-      setSales(results[2].data || []);
-      setExpenses(results[3].data || []);
-      setBatches(results[4].data || []);
+  const loadData = useCallback(async (targetTab = tab, force = false) => {
+    if (!force && loadedTabs.current.has(targetTab)) {
+      setLoading(false);
+      return;
     }
-    // Dados da ficha automática são opcionais aqui: se a migration de
-    // produção ainda não foi aplicada, a análise usa só a ficha manual.
-    const automatic = await Promise.all([
-      supabase.from('product_production_profiles').select('*').order('effective_from', { ascending: false }),
-      supabase.from('printers').select('*'),
-      supabase.from('filament_types').select('*')
-    ]);
-    if (!automatic.some(result => result.error)) {
-      setProductionProfiles(automatic[0].data || []);
-      setPrinters(automatic[1].data || []);
-      setFilaments(automatic[2].data || []);
-    }
-    setLoading(false);
-  }, []);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+    setLoading(true);
+    setError('');
+
+    try {
+      if (targetTab === 'overview') {
+        const results = await Promise.all([
+          supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source,unit_cost_confirmed_at)').order('sold_at', { ascending: false }).limit(1500),
+          supabase.from('can_expenses').select('id,title,category,supplier,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type,description').order('purchase_date', { ascending: false }).limit(1500),
+          supabase.from('production_batches').select('id,produced_at,quantity,total_cost,status').order('produced_at', { ascending: false }).limit(1500)
+        ]);
+        const failed = results.find(result => result.error);
+        if (failed) throw failed.error;
+        setSales(results[0].data || []);
+        setExpenses(results[1].data || []);
+        setBatches(results[2].data || []);
+      }
+
+      if (targetTab === 'costs') {
+        const results = await Promise.all([
+          supabase.from('products').select('id,name,price,price_mode,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
+          supabase.from('product_cost_versions').select('*').order('effective_from', { ascending: false })
+        ]);
+        const failed = results.find(result => result.error);
+        if (failed) throw failed.error;
+        setProducts(results[0].data || []);
+        setCosts(results[1].data || []);
+      }
+
+      if (targetTab === 'analysis') {
+        const results = await Promise.all([
+          supabase.from('products').select('id,name,price,price_mode,product_print_details(filament_weight_g,print_time_hours,print_time_minutes)').order('name'),
+          supabase.from('product_cost_versions').select('*').order('effective_from', { ascending: false }),
+          supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source,unit_cost_confirmed_at)').order('sold_at', { ascending: false }).limit(1500),
+          supabase.from('product_production_profiles').select('*').order('effective_from', { ascending: false }),
+          supabase.from('printers').select('*'),
+          supabase.from('filament_types').select('*')
+        ]);
+        const failed = results.slice(0, 3).find(result => result.error);
+        if (failed) throw failed.error;
+        setProducts(results[0].data || []);
+        setCosts(results[1].data || []);
+        setSales(results[2].data || []);
+        // As configurações automáticas são opcionais: a análise mantém a ficha manual como reserva.
+        if (!results.slice(3).some(result => result.error)) {
+          setProductionProfiles(results[3].data || []);
+          setPrinters(results[4].data || []);
+          setFilaments(results[5].data || []);
+        } else {
+          setProductionProfiles([]);
+          setPrinters([]);
+          setFilaments([]);
+        }
+      }
+
+      if (targetTab === 'expenses') {
+        const result = await supabase.from('can_expenses').select('id,title,category,supplier,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type,description').order('purchase_date', { ascending: false }).limit(1500);
+        if (result.error) throw result.error;
+        setExpenses(result.data || []);
+      }
+
+      if (targetTab === 'sales') {
+        const result = await supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot,unit_cost_source,unit_cost_confirmed_at)').order('sold_at', { ascending: false }).limit(1500);
+        if (result.error) throw result.error;
+        setSales(result.data || []);
+      }
+
+      loadedTabs.current.add(targetTab);
+    } catch (loadError) {
+      setError('Não foi possível carregar os dados financeiros. ' + (loadError?.message || 'Tente novamente.'));
+    } finally {
+      setLoading(false);
+    }
+  }, [tab]);
+
+  useEffect(() => { void loadData(tab); }, [loadData, tab]);
 
   const monthSales = useMemo(() => sales.filter(sale => monthKey(sale.sold_at) === month), [sales, month]);
   const monthItems = useMemo(() => monthSales.flatMap(sale => sale.sale_items || []), [monthSales]);
@@ -190,7 +238,7 @@ export default function ResultadoPage() {
     };
     const { error: saveError } = await supabase.from('product_cost_versions').upsert(payload, { onConflict: 'product_id,effective_from' });
     if (saveError) setError('Não foi possível salvar o custo. ' + saveError.message);
-    else { const wasEditing = Boolean(editingCostId); setCostForm(blankCost()); setEditingCostId(null); await loadData(); setNotice(wasEditing ? 'Ficha de custo atualizada. Vendas antigas mantêm o custo histórico já gravado.' : 'Ficha de custo salva. O preço de venda não foi alterado.'); }
+    else { const wasEditing = Boolean(editingCostId); setCostForm(blankCost()); setEditingCostId(null); loadedTabs.current.delete('analysis'); await loadData('costs', true); setNotice(wasEditing ? 'Ficha de custo atualizada. Vendas antigas mantêm o custo histórico já gravado.' : 'Ficha de custo salva. O preço de venda não foi alterado.'); }
     setBusy(false);
   }
 
@@ -227,7 +275,7 @@ export default function ResultadoPage() {
       description: expenseForm.description.trim() || null, created_by: authData.user.id
     });
     if (saveError) setError('Não foi possível registrar a despesa. ' + saveError.message);
-    else { setExpenseForm(blankExpense()); await loadData(); setNotice('Despesa registrada.'); }
+    else { setExpenseForm(blankExpense()); loadedTabs.current.delete('overview'); await loadData('expenses', true); setNotice('Despesa registrada.'); }
     setBusy(false);
   }
 
@@ -237,7 +285,7 @@ export default function ResultadoPage() {
     setBusy(true); setError(''); setNotice('');
     const { error: updateError } = await supabase.from('sales').update({ fee_amount: fee, shipping_cost: shipping }).eq('id', sale.id);
     if (updateError) setError('Não foi possível atualizar a venda: ' + updateError.message);
-    else { await loadData(); setNotice('Taxa/frete atualizado para esta venda.'); }
+    else { loadedTabs.current.delete('overview'); await loadData('sales', true); setNotice('Taxa/frete atualizado para esta venda.'); }
     setBusy(false);
   }
 
@@ -260,7 +308,7 @@ export default function ResultadoPage() {
       }).eq('id', item.id);
       if (updateError) { setError('Falha ao preencher um item: ' + updateError.message); failed = true; break; }
     }
-    await loadData(); setBusy(false);
+    loadedTabs.current.delete('overview'); await loadData('sales', true); setBusy(false);
     if (!failed) setNotice(candidates.length + ' item(ns) receberam custo estimado. Revise cada valor e confirme somente após validar o custo real.');
   }
 
@@ -275,7 +323,7 @@ export default function ResultadoPage() {
       unit_cost_confirmed_at: new Date().toISOString(), unit_cost_confirmed_by: authData.user.id
     }).eq('id', item.id);
     if (updateError) setError('Não foi possível confirmar o custo: ' + updateError.message);
-    else { await loadData(); setNotice('Custo de ' + (item.product_name || 'item') + ' confirmado. O resultado financeiro foi atualizado.'); }
+    else { loadedTabs.current.delete('overview'); await loadData('sales', true); setNotice('Custo de ' + (item.product_name || 'item') + ' confirmado. O resultado financeiro foi atualizado.'); }
     setBusy(false);
   }
 
@@ -292,7 +340,7 @@ export default function ResultadoPage() {
         <div className="admin-title-actions">
           <button className="button button-primary" type="button" onClick={() => navigate("/adm/producao/lotes")}><PackagePlus size={15}/> Registrar produção</button>
           <button className="button button-outline" type="button" onClick={() => navigate("/adm/producao")}><Printer size={15}/> Configurar produção</button>
-          <button className="button button-outline" type="button" onClick={() => void loadData()} disabled={loading || busy}><RefreshCw size={15}/> Atualizar</button>
+          <button className="button button-outline" type="button" onClick={() => void loadData(tab, true)} disabled={loading || busy}><RefreshCw size={15}/> Atualizar</button>
         </div>
       </div>
 
@@ -457,7 +505,7 @@ export default function ResultadoPage() {
         {tab === 'sales' && <>
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">VENDAS REGISTRADAS</span><h2>Taxas e <em>fretes.</em></h2><p>O valor vendido permanece intacto. Taxas e fretes reduzem o lucro e o caixa; informe apenas o custo efetivamente pago pela empresa.</p></div><label className="resultado-month-picker">Mês<input type="month" value={month} onChange={e => setMonth(e.target.value)}/></label></div>
-            {monthSales.length ? <div className="resultado-sales-list">{monthSales.map(sale => <SaleCostEditor key={sale.id} sale={sale} busy={busy} onSave={updateSaleCost}/>)}</div> : <div className="empty-state">Nenhuma venda neste mês.</div>}
+            {monthSales.length ? <div className="resultado-sales-list">{monthSales.map(sale => <SaleCostEditor key={sale.id} sale={sale} busy={busy} onSave={updateSaleCost} onConfirmItemCost={confirmItemCost}/>)}</div> : <div className="empty-state">Nenhuma venda neste mês.</div>}
           </section>
         </>}
       </>}
