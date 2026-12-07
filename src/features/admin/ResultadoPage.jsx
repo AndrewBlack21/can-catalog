@@ -202,9 +202,13 @@ export default function ResultadoPage() {
   async function backfillCosts() {
     const missing = sales.flatMap(sale => (sale.sale_items || []).filter(item => item.unit_cost_snapshot == null).map(item => ({ ...item, soldAt: sale.sold_at })));
     if (!missing.length) { setNotice('Todas as vendas já possuem custo registrado.'); return; }
-    const candidates = missing.map(item => ({ item, cost: getEffectiveCost(costs, item.product_id, String(item.soldAt).slice(0, 10)) })).filter(row => row.cost);
+    const candidates = missing.map(item => {
+      const product = products.find(entry => entry.id === item.product_id);
+      const currentEstimate = product ? resolveUnitCost(product) : null;
+      return { item, cost: currentEstimate?.unitCost == null ? null : { unit_cost: currentEstimate.unitCost } };
+    }).filter(row => row.cost);
     if (!candidates.length) { setError('Cadastre primeiro a ficha de custo dos produtos para preencher o histórico.'); return; }
-    if (!window.confirm('Preencher o custo histórico de ' + candidates.length + ' item(ns) usando a ficha de custo vigente na data de cada venda? O valor de venda não será alterado.')) return;
+    if (!window.confirm('Preencher ' + candidates.length + ' item(ns) com uma estimativa baseada nas configurações atuais de produção? Esses valores serão marcados como estimados, não como custos históricos. O valor de venda não será alterado.')) return;
     setBusy(true); setError(''); setNotice('');
     let failed = false;
     for (const { item, cost } of candidates) {
@@ -215,7 +219,7 @@ export default function ResultadoPage() {
       if (updateError) { setError('Falha ao preencher um item: ' + updateError.message); failed = true; break; }
     }
     await loadData(); setBusy(false);
-    if (!failed) setNotice(candidates.length + ' item(ns) receberam custo histórico.');
+    if (!failed) setNotice(candidates.length + ' item(ns) receberam custo estimado. Revise cada valor e confirme somente após validar o custo real.');
   }
 
   async function confirmItemCost(item, value) {
@@ -394,6 +398,7 @@ function SaleCostEditor({ sale, busy, onSave, onConfirmItemCost }) {
 
 function SaleItemCostReview({ item, busy, onConfirm }) {
   const [unitCost, setUnitCost] = useState(item.unit_cost_snapshot == null ? '' : String(item.unit_cost_snapshot));
+  useEffect(() => { setUnitCost(item.unit_cost_snapshot == null ? '' : String(item.unit_cost_snapshot)); }, [item.unit_cost_snapshot]);
   const status = item.unit_cost_snapshot == null ? 'Pendente' : item.unit_cost_source === 'confirmed' ? 'Confirmado' : item.unit_cost_source === 'estimated' ? 'Estimado' : 'Histórico';
   return <div className="resultado-sale-item-cost">
     <div><strong>{item.product_name}</strong><small>{status} · {item.unit_cost_snapshot == null ? 'sem custo registrado' : money(item.unit_cost_snapshot) + ' / unidade'}</small></div>
