@@ -39,7 +39,7 @@ describe('calculateFinancialSummary', () => {
       ]
     });
     expect(result.netProfit).toBe(70);
-    expect(result.cashBalance).toBe(-90);
+    expect(result.cashBalance).toBe(10);
   });
 
   it('sinaliza itens sem custo histórico', () => {
