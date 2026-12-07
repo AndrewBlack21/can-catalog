@@ -13,7 +13,8 @@ import {
 import Header from "../../components/Header.jsx";
 import Footer from "../../components/Footer.jsx";
 import ProductCard from "../../components/ProductCard.jsx";
-import { isSupabaseConfigured, supabase } from "../../lib/supabase.js";
+import { isSupabaseConfigured } from "../../lib/supabaseConfig.js";
+import { getSupabase } from "../../lib/supabaseClient.js";
 import imagemHero from "../../assets/Logo-Hero.png";
 
 export default function CatalogPage() {
@@ -31,38 +32,71 @@ export default function CatalogPage() {
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
+
     let active = true;
+
     async function load() {
       setLoading(true);
-      const [productResult, categoryResult] = await Promise.all([
-        supabase
-          .from("products")
-          .select("id,name,slug,description,price,price_mode,availability,featured,featured_order,customization_enabled,created_at,category_id,sales_count,categories(name),product_images(id,storage_path,media_type,sort_order,alt_text)")
-          .eq("published", true)
-          .order("featured", { ascending: false })
-          .order("featured_order", { ascending: true, nullsFirst: false })
-          .order("name"),
-        supabase
-          .from("categories")
-          .select("id,name,slug")
-          .eq("active", true)
-          .order("sort_order"),
-      ]);
-      if (!active) return;
-      if (productResult.error)
-        setError(
-          "Não foi possível carregar os produtos. Confira a configuração do Supabase.",
-        );
-      else setProducts(productResult.data || []);
-      if (!categoryResult.error) setCategories(categoryResult.data || []);
-      if (active && !productResult.error) {
-        const totals = {};
-        (productResult.data || []).forEach(item => { totals[item.id] = Number(item.sales_count || 0); });
-        setSalesRank(totals);
+      setError("");
+
+      try {
+        const client = await getSupabase();
+        if (!active) return;
+
+        if (!client) {
+          setLoading(false);
+          return;
+        }
+
+        const [productResult, categoryResult] = await Promise.all([
+          client
+            .from("products")
+            .select("id,name,slug,description,price,price_mode,availability,featured,featured_order,customization_enabled,created_at,category_id,sales_count,infinitepay_product_url,categories(name),product_images(id,storage_path,cloudinary_url,cloudinary_resource_type,media_type,sort_order,alt_text)")
+            .eq("published", true)
+            .order("featured", { ascending: false })
+            .order("featured_order", { ascending: true, nullsFirst: false })
+            .order("name"),
+          client
+            .from("categories")
+            .select("id,name,slug")
+            .eq("active", true)
+            .order("sort_order"),
+        ]);
+
+        if (!active) return;
+
+        if (productResult.error) {
+          setError(
+            "Não foi possível carregar os produtos. Confira a configuração do Supabase.",
+          );
+        } else {
+          const productData = productResult.data || [];
+          setProducts(productData);
+
+          const totals = {};
+          productData.forEach((item) => {
+            totals[item.id] = Number(item.sales_count || 0);
+          });
+          setSalesRank(totals);
+        }
+
+        if (!categoryResult.error) {
+          setCategories(categoryResult.data || []);
+        }
+      } catch (loadError) {
+        console.error("Erro ao carregar catálogo:", loadError);
+        if (active) {
+          setError(
+            "Não foi possível carregar o catálogo. Tente novamente mais tarde.",
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
       }
-      setLoading(false);
     }
+
     load();
+
     return () => {
       active = false;
     };

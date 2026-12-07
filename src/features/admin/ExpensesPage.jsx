@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, CreditCard, Pencil, RefreshCw, Save, Trash2, Wallet, X } from 'lucide-react';
 import Header from '../../components/Header.jsx';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase.js';
+import { supabase } from '../../lib/supabase.js';
 
 const money = value => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const today = () => { const date = new Date(); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0,10); };
@@ -16,13 +16,12 @@ const methods = [
   { value: 'credit', label: 'Crédito' }, { value: 'debit', label: 'Débito' },
   { value: 'pix', label: 'Pix' }, { value: 'cash', label: 'Dinheiro' }, { value: 'transfer', label: 'Transferência' }
 ];
-const blank = () => ({ title: '', category: 'filament', filament_type_id: '', supplier: '', purchase_date: today(), total_amount: '', payment_method: 'credit', installments_count: '1', installments_paid: '0', first_due_date: today(), description: '' });
+const blank = () => ({ title: '', category: 'filament', expense_type: 'operational', filament_type_id: '', supplier: '', purchase_date: today(), total_amount: '', payment_method: 'credit', installments_count: '1', installments_paid: '0', first_due_date: today(), description: '' });
 const paidAmount = item => item.payment_method === 'credit' ? Number((Number(item.total_amount) * Number(item.installments_paid) / Number(item.installments_count)).toFixed(2)) : Number(item.total_amount);
 const labelFor = (list, value) => list.find(item => item.value === value)?.label || value;
 const dateLabel = value => value ? new Date(value + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 
 export default function ExpensesPage() {
-  const [session, setSession] = useState(undefined), [authorized, setAuthorized] = useState(false), [checking, setChecking] = useState(true);
   const [expenses, setExpenses] = useState([]), [filamentTypes, setFilamentTypes] = useState([]), [form, setForm] = useState(blank), [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState(''), [categoryFilter, setCategoryFilter] = useState('all'), [paymentFilter, setPaymentFilter] = useState('all'), [statusFilter, setStatusFilter] = useState('all');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
@@ -39,21 +38,7 @@ export default function ExpensesPage() {
     if (loadError) setError('Não foi possível carregar os gastos: ' + loadError.message);
     else setExpenses(data || []);
   }
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    let alive = true;
-    supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
-      if (!alive) return;
-      const current = sessionError ? null : data.session; setSession(current);
-      if (!current) { setChecking(false); return; }
-      const { data: admin, error: adminError } = await supabase.from('catalog_admins').select('user_id').eq('user_id', current.user.id).maybeSingle();
-      if (!alive) return;
-      const ok = !adminError && Boolean(admin); setAuthorized(ok);
-      if (ok) await Promise.all([loadExpenses(), loadFilamentTypes()]);
-      if (alive) setChecking(false);
-    }).catch(() => { if (alive) { setSession(null); setChecking(false); } });
-    return () => { alive = false; };
-  }, []);
+  useEffect(() => { void Promise.all([loadExpenses(), loadFilamentTypes()]); }, []);
 
   const filteredExpenses = useMemo(() => {
     const term = search.trim().toLocaleLowerCase('pt-BR');
@@ -88,25 +73,76 @@ export default function ExpensesPage() {
     });
   }
   async function saveExpense(event) {
-    event.preventDefault(); setError(''); setNotice('');
-    const amount = Number(form.total_amount), count = Number(form.installments_count), paid = Number(form.installments_paid);
-    if (!form.title.trim() || !Number.isFinite(amount) || amount <= 0) { setError('Informe a descrição e um valor total válido.'); return; }
-    if (!Number.isInteger(count) || count < 1 || count > 48 || !Number.isInteger(paid) || paid < 0 || paid > count) { setError('Confira a quantidade de parcelas e quantas já foram pagas.'); return; }
-    if (form.payment_method !== 'credit' && (count !== 1 || paid !== 1)) { setError('Compras no débito, Pix, dinheiro ou transferência são registradas como quitadas.'); return; }
+    event.preventDefault();
+    setError('');
+    setNotice('');
+
+    const amount = Number(form.total_amount);
+    const count = Number(form.installments_count);
+    const paid = Number(form.installments_paid);
+    if (!form.title.trim() || !Number.isFinite(amount) || amount <= 0) {
+      setError('Informe a descrição e um valor total válido.');
+      return;
+    }
+    if (!Number.isInteger(count) || count < 1 || count > 48 || !Number.isInteger(paid) || paid < 0 || paid > count) {
+      setError('Confira a quantidade de parcelas e quantas já foram pagas.');
+      return;
+    }
+    if (form.payment_method !== 'credit' && (count !== 1 || paid !== 1)) {
+      setError('Compras no débito, Pix, dinheiro ou transferência são registradas como quitadas.');
+      return;
+    }
+
+    const isEditing = Boolean(editingId);
     setBusy(true);
-    const payload = {
-      title: form.title.trim(), category: form.category, filament_type_id: form.category === 'filament' ? (form.filament_type_id || null) : null, supplier: form.supplier.trim() || null,
-      purchase_date: form.purchase_date, total_amount: amount, payment_method: form.payment_method,
-      installments_count: count, installments_paid: paid, first_due_date: form.payment_method === 'credit' ? (form.first_due_date || null) : null,
-      description: form.description.trim() || null, ...(editingId ? {} : { created_by: session.user.id })
-    };
-    const result = editingId ? await supabase.from('can_expenses').update(payload).eq('id', editingId) : await supabase.from('can_expenses').insert(payload);
-    if (result.error) { setError('Não foi possível salvar o gasto: ' + result.error.message); setBusy(false); return; }
-    await loadExpenses(); resetForm(); setNotice(editingId ? 'Gasto atualizado com sucesso.' : 'Gasto registrado com sucesso.'); setBusy(false);
+    try {
+      let createdBy = null;
+      if (!isEditing) {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!authData?.user?.id) {
+          setError('Sua sessão expirou. Entre novamente no painel para registrar o gasto.');
+          return;
+        }
+        createdBy = authData.user.id;
+      }
+
+      const payload = {
+        title: form.title.trim(),
+        category: form.category,
+        expense_type: form.expense_type,
+        filament_type_id: form.category === 'filament' ? (form.filament_type_id || null) : null,
+        supplier: form.supplier.trim() || null,
+        purchase_date: form.purchase_date,
+        total_amount: amount,
+        payment_method: form.payment_method,
+        installments_count: count,
+        installments_paid: paid,
+        first_due_date: form.payment_method === 'credit' ? (form.first_due_date || null) : null,
+        description: form.description.trim() || null,
+        ...(!isEditing ? { created_by: createdBy } : {})
+      };
+
+      const result = isEditing
+        ? await supabase.from('can_expenses').update(payload).eq('id', editingId)
+        : await supabase.from('can_expenses').insert(payload);
+
+      if (result.error) throw result.error;
+
+      const successMessage = isEditing ? 'Gasto atualizado com sucesso.' : 'Gasto registrado com sucesso.';
+      resetForm();
+      await loadExpenses();
+      setNotice(successMessage);
+    } catch (saveError) {
+      console.error('Falha ao salvar gasto da CAN GROUP.', saveError);
+      setError('Não foi possível salvar o gasto: ' + (saveError?.message || 'erro inesperado. Tente novamente.'));
+    } finally {
+      setBusy(false);
+    }
   }
   function editExpense(item) {
     setEditingId(item.id);
-    setForm({ title: item.title, category: item.category, filament_type_id: item.filament_type_id || '', supplier: item.supplier || '', purchase_date: item.purchase_date, total_amount: String(item.total_amount), payment_method: item.payment_method, installments_count: String(item.installments_count), installments_paid: String(item.installments_paid), first_due_date: item.first_due_date || today(), description: item.description || '' });
+    setForm({ title: item.title, category: item.category, expense_type: item.expense_type || 'operational', filament_type_id: item.filament_type_id || '', supplier: item.supplier || '', purchase_date: item.purchase_date, total_amount: String(item.total_amount), payment_method: item.payment_method, installments_count: String(item.installments_count), installments_paid: String(item.installments_paid), first_due_date: item.first_due_date || today(), description: item.description || '' });
     setError(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   async function deleteExpense(item) {
@@ -117,9 +153,6 @@ export default function ExpensesPage() {
     else { setExpenses(current => current.filter(row => row.id !== item.id)); setNotice('Gasto excluído.'); }
     setBusy(false);
   }
-  if (!isSupabaseConfigured) return <Navigate to="/adm" replace />;
-  if (checking || session === undefined) return <div className="empty-state">Verificando sessão e permissões...</div>;
-  if (!session || !authorized) return <Navigate to="/adm" replace />;
 
   return <>
     <Header admin />
@@ -144,6 +177,7 @@ export default function ExpensesPage() {
         <form className="product-form" onSubmit={saveExpense}>
           <div className="admin-form-grid">
             <label>Descrição da compra<input required maxLength={160} value={form.title} onChange={e => updateForm('title', e.target.value)} placeholder="Ex.: Filamento PLA verde oliva 1 kg"/></label>
+            <label>Classificação financeira<select value={form.expense_type} onChange={e => updateForm('expense_type', e.target.value)}><option value="operational">Despesa operacional</option><option value="investment">Investimento / equipamento</option></select><small>Equipamentos são investimento. Filamentos, materiais e embalagens entram no caixa; o custo deles é reconhecido quando a peça é vendida, para não duplicar o lucro.</small></label>
             <label>Categoria<select value={form.category} onChange={e => { updateForm('category', e.target.value); if (e.target.value !== 'filament') updateForm('filament_type_id', ''); }}>{categories.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
             {form.category === 'filament' && <label>Filamento cadastrado no Orçamento 3D<select value={form.filament_type_id} onChange={e => selectFilament(e.target.value)}><option value=''>Compra avulsa / não vincular</option>{filamentTypes.map(item => <option key={item.id} value={item.id}>{item.name} · {item.material}{item.color ? ' · ' + item.color : ''}{item.active ? '' : ' (inativo)'}</option>)}</select><small>Selecione um rolo já cadastrado para preencher descrição e valor com os dados registrados no Orçamento 3D.</small></label>}
             <label>Valor total da compra (R$)<input required type="number" min="0.01" step="0.01" value={form.total_amount} onChange={e => updateForm('total_amount', e.target.value)} placeholder="Ex.: 129,90"/></label>
@@ -174,7 +208,7 @@ export default function ExpensesPage() {
             const paid = paidAmount(item), pending = Math.max(0, Number(item.total_amount) - paid), settled = pending < 0.01;
             return <article className="expense-row" key={item.id}>
               <div className="expense-date"><CalendarDays size={15}/><span>{dateLabel(item.purchase_date)}</span></div>
-              <div className="expense-main"><strong>{item.title}</strong><small>{labelFor(categories,item.category)}{item.filament_type_id && filamentTypes.find(f => f.id === item.filament_type_id) ? ' · Vinculado: ' + (() => { const f = filamentTypes.find(row => row.id === item.filament_type_id); return `${f.name} ${f.material}${f.color ? ' · ' + f.color : ''}`; })() : ''}{item.supplier ? ' · ' + item.supplier : ''}</small><div className="expense-tags"><span>{labelFor(methods,item.payment_method)}</span><span className={settled ? 'expense-paid' : 'expense-pending'}>{settled ? 'Quitado' : item.installments_paid + '/' + item.installments_count + ' parcelas pagas'}</span></div>{item.description && <p>{item.description}</p>}</div>
+              <div className="expense-main"><strong>{item.title}</strong><small>{labelFor(categories,item.category)} · {item.expense_type === 'investment' ? 'Investimento' : 'Despesa operacional'}{item.filament_type_id && filamentTypes.find(f => f.id === item.filament_type_id) ? ' · Vinculado: ' + (() => { const f = filamentTypes.find(row => row.id === item.filament_type_id); return `${f.name} ${f.material}${f.color ? ' · ' + f.color : ''}`; })() : ''}{item.supplier ? ' · ' + item.supplier : ''}</small><div className="expense-tags"><span>{labelFor(methods,item.payment_method)}</span><span className={settled ? 'expense-paid' : 'expense-pending'}>{settled ? 'Quitado' : item.installments_paid + '/' + item.installments_count + ' parcelas pagas'}</span></div>{item.description && <p>{item.description}</p>}</div>
               <div className="expense-values"><strong>{money(item.total_amount)}</strong><small>Pago: {money(paid)}</small>{pending > 0 && <small className="expense-due">Pendente: {money(pending)}</small>}</div>
               <div className="expense-actions"><button type="button" className="button button-outline" onClick={() => editExpense(item)} disabled={busy}><Pencil size={14}/> Editar</button><button type="button" className="admin-delete-button" aria-label={'Excluir ' + item.title} onClick={() => deleteExpense(item)} disabled={busy}><Trash2 size={15}/></button></div>
             </article>;

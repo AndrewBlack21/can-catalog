@@ -1,8 +1,11 @@
 import { Link } from "react-router-dom";
 import companyLogo from "../assets/can-logo-outline.svg";
-export default function Header({ admin = false }) {
+import ChristmasGarland from "./ChristmasGarland.jsx";
+
+export default function Header() {
   return (
     <header className="site-header">
+      <ChristmasGarland />
       <Link to="/" className="brand">
         <img className="brand-logo" src={companyLogo} alt="CAN Group" />
         <span>
@@ -10,13 +13,6 @@ export default function Header({ admin = false }) {
           <small>IMPRESSÃO 3D · PERSONALIZADOS</small>
         </span>
       </Link>
-      <nav>
-        {admin && (
-          <Link className="text-link" to="/">
-            Ver catálogo ↗
-          </Link>
-        )}
-      </nav>
     </header>
   );
 }
