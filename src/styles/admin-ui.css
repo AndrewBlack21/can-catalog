@@ -155,3 +155,151 @@
   .admin-content { padding: 16px 12px 28px; }
   .admin-nav-link { gap: 7px; }
 }
+
+/* Responsive pass: admin workspace, navigation, forms and data views. */
+.admin-layout,
+.admin-workspace,
+.admin-content,
+.admin-content > *,
+.admin-shell .admin-main {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-content img,
+.admin-content video,
+.admin-content canvas,
+.admin-content iframe {
+  max-width: 100%;
+}
+
+.admin-content :where(.admin-title-row, .admin-section-heading, .resultado-panel-heading) {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.admin-content :where(.admin-title-actions, .admin-actions, .seasonal-admin-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-content :where(input, select, textarea) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.admin-content :where(.admin-table-wrap, .table-responsive, .sales-table-wrap, .resultado-table-wrap) {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-content :where(table) {
+  max-width: 100%;
+}
+
+.admin-content :where(.stat-grid, .stats-grid, .dashboard-grid, .metrics-grid, .resultado-metrics, .expense-summary, .monthly-report-cards) {
+  min-width: 0;
+}
+
+@media (min-width: 1440px) {
+  .admin-layout { grid-template-columns: 264px minmax(0, 1fr); }
+  .admin-content { padding-inline: clamp(32px, 3.2vw, 64px); }
+}
+
+@media (min-width: 901px) and (max-width: 1180px) {
+  .admin-layout { grid-template-columns: 216px minmax(0, 1fr); }
+  .admin-sidebar { padding-inline: 10px; }
+  .admin-content { padding: 22px 18px 36px; }
+  .admin-nav-link { gap: 8px; padding-inline: 9px; font-size: 12px; }
+  .admin-topbar { padding-inline: 20px; }
+}
+
+@media (max-width: 900px) {
+  .admin-layout {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+
+  .admin-sidebar {
+    position: relative;
+    z-index: 20;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 0;
+    flex: 0 0 auto;
+  }
+
+  .admin-sidebar-scroll {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    scrollbar-width: thin;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-inline: contain;
+  }
+
+  .admin-nav-group { scroll-snap-align: start; }
+  .admin-workspace { width: 100%; min-width: 0; }
+  .admin-topbar { width: 100%; }
+  .admin-content { width: 100%; min-width: 0; }
+  .admin-content > * { width: 100%; }
+}
+
+@media (max-width: 600px) {
+  .admin-sidebar { padding: 10px 10px 8px; }
+  .admin-brand { gap: 9px; padding: 2px 4px 10px; }
+  .admin-brand strong { font-size: 13px; }
+  .admin-brand small { font-size: 10px; }
+  .admin-sidebar-scroll { gap: 10px; padding-block: 10px 3px; }
+  .admin-nav-group nav { gap: 4px; }
+  .admin-nav-link {
+    min-height: 40px;
+    gap: 7px;
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+  .admin-nav-link svg { width: 16px; height: 16px; }
+  .admin-topbar { min-height: 56px; padding: 10px 14px; }
+  .admin-topbar strong { font-size: 15px; }
+  .admin-content { padding: 14px 10px 28px; }
+  .admin-content .admin-title-row { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 18px; }
+  .admin-content .admin-title-actions { width: 100%; }
+  .admin-content .admin-title-actions > * { flex: 1 1 auto; }
+  .admin-content :where(.admin-editor, .admin-categories, .admin-products, .resultado-panel, .monthly-sales-report, .seasonal-admin-panel) {
+    min-width: 0;
+    padding: 14px;
+    border-radius: 12px;
+  }
+  .admin-content :where(.admin-form-grid, .product-form-grid, .form-grid, .seasonal-color-grid, .seasonal-palette-grid) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .admin-content :where(.stat-grid, .stats-grid, .dashboard-grid, .metrics-grid, .resultado-metrics, .expense-summary, .monthly-report-cards) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-content :where(.admin-table, table) { font-size: 12px; }
+  .admin-content :where(.admin-table th, .admin-table td, table th, table td) { padding: 9px 10px; }
+  .admin-content :where(.button, button.button) { min-height: 40px; }
+}
+
+@media (max-width: 380px) {
+  .admin-content { padding-inline: 8px; }
+  .admin-content :where(.admin-editor, .admin-categories, .admin-products, .resultado-panel, .monthly-sales-report, .seasonal-admin-panel) { padding: 11px; }
+  .admin-content :where(.stat-grid, .stats-grid, .dashboard-grid, .metrics-grid, .resultado-metrics, .expense-summary, .monthly-report-cards) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-nav-link span { font-size: 11px; }
+  .admin-topbar-context { display: none; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .admin-nav-link,
+  .admin-content :where(button, .button, a) { -webkit-tap-highlight-color: transparent; }
+  .admin-nav-link { min-height: 44px; }
+}
