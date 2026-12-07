@@ -91,3 +91,95 @@ export function getResultStatus(netProfit) {
   if (value < 0) return { status: 'negative', label: 'Empresa negativa' };
   return { status: 'neutral', label: 'Empresa no zero a zero' };
 }
+
+// Retorna a sequência inclusiva de meses no formato YYYY-MM.
+export function listMonthsBetween(startMonth, endMonth) {
+  if (!/^\d{4}-\d{2}$/.test(startMonth || '') || !/^\d{4}-\d{2}$/.test(endMonth || '') || startMonth > endMonth) return [];
+  const [startYear, startIndex] = startMonth.split('-').map(Number);
+  const [endYear, endIndex] = endMonth.split('-').map(Number);
+  const result = [];
+  let year = startYear;
+  let month = startIndex;
+  while (year < endYear || (year === endYear && month <= endIndex)) {
+    result.push(`${year}-${String(month).padStart(2, '0')}`);
+    month += 1;
+    if (month > 12) { month = 1; year += 1; }
+  }
+  return result;
+}
+
+export function shiftMonth(monthValue, offset) {
+  if (!/^\d{4}-\d{2}$/.test(monthValue || '')) return '';
+  const [year, month] = monthValue.split('-').map(Number);
+  const date = new Date(year, month - 1 + Number(offset || 0), 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// Agrupa os registros por mês civil. Meses sem movimentação permanecem na série.
+export function groupFinancialDataByMonth({ sales = [], items = null, expenses = [], startMonth, endMonth } = {}) {
+  const salesWithItems = sales.map(sale => ({
+    ...sale,
+    sale_items: sale.sale_items || (items || []).filter(item => item.sale_id === sale.id)
+  }));
+  const months = listMonthsBetween(startMonth, endMonth);
+  return months.map(month => {
+    const monthSales = salesWithItems.filter(sale => monthKey(sale.sold_at) === month);
+    const saleIds = new Set(monthSales.map(sale => sale.id));
+    const monthItems = monthSales.flatMap(sale => sale.sale_items || []);
+    const standaloneItems = (items || []).filter(item => item.sale_id && saleIds.has(item.sale_id));
+    const resolvedItems = monthItems.length ? monthItems : standaloneItems;
+    const monthExpenses = expenses.filter(expense => monthKey(expense.purchase_date) === month);
+    const summary = calculateFinancialSummary({ sales: monthSales, items: resolvedItems, expenses: monthExpenses });
+    const unitsSold = resolvedItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+    return {
+      month, sales: monthSales, items: resolvedItems, expenses: monthExpenses, summary,
+      orders: monthSales.length, unitsSold,
+      averageTicket: monthSales.length ? summary.revenue / monthSales.length : 0
+    };
+  });
+}
+
+export function summarizeSixMonthPeriod(monthlyData = [], referenceMonth) {
+  const months = listMonthsBetween(shiftMonth(referenceMonth, -5), referenceMonth);
+  const rowsByMonth = new Map((monthlyData || []).map(row => [row.month, row]));
+  const rows = months.map(month => rowsByMonth.get(month) || {
+    month, sales: [], items: [], expenses: [], orders: 0, unitsSold: 0, averageTicket: 0,
+    summary: calculateFinancialSummary()
+  });
+  const sum = key => rows.reduce((total, row) => total + Number(row.summary?.[key] || 0), 0);
+  const revenue = sum('revenue');
+  const orders = rows.reduce((total, row) => total + Number(row.orders ?? row.sales?.length ?? 0), 0);
+  const unitsSold = rows.reduce((total, row) => total + Number(row.unitsSold || 0), 0);
+  const netProfit = sum('netProfit');
+  return {
+    startMonth: months[0] || '', endMonth: referenceMonth, months,
+    revenue, orders, unitsSold,
+    productionCost: sum('productionCost'), estimatedProductionCost: sum('estimatedProductionCost'),
+    fees: sum('fees'), shipping: sum('shipping'), operationalExpenses: sum('operationalExpenses'),
+    netProfit, margin: revenue > 0 ? netProfit / revenue * 100 : 0,
+    averageTicket: orders > 0 ? revenue / orders : 0,
+    averageMonthlyRevenue: revenue / 6,
+    estimatedCostItems: rows.reduce((total, row) => total + Number(row.summary?.estimatedCostItems || 0), 0),
+    missingCostItems: rows.reduce((total, row) => total + Number(row.summary?.missingCostItems || 0), 0),
+  };
+}
+
+export function compareFinancialPeriods(current = {}, previous = {}) {
+  const metrics = ['revenue', 'orders', 'averageTicket', 'unitsSold', 'productionCost', 'fees', 'shipping', 'operationalExpenses', 'netProfit', 'margin', 'averageMonthlyRevenue'];
+  const indicators = {};
+  metrics.forEach(key => {
+    const currentValue = Number(current[key] || 0);
+    const previousValue = Number(previous[key] || 0);
+    const absolute = currentValue - previousValue;
+    const hasBase = previousValue !== 0;
+    indicators[key] = {
+      current: currentValue, previous: previousValue, absolute,
+      percentage: hasBase ? absolute / Math.abs(previousValue) * 100 : null,
+      hasBase, isNew: !hasBase && currentValue !== 0,
+      direction: absolute > 0 ? 'positive' : absolute < 0 ? 'negative' : 'neutral',
+      unit: key === 'margin' ? 'pp' : 'value'
+    };
+  });
+  return indicators;
+}
+

@@ -147,3 +147,79 @@ describe('getResultStatus', () => {
     expect(getResultStatus(0).status).toBe('neutral');
   });
 });
+
+describe('crescimento semestral', () => {
+  const sale = (date, amount, items = []) => ({
+    id: date, sold_at: date, total_amount: amount, fee_amount: 0, shipping_cost: 0, sale_items: items
+  });
+
+  it('agrupa por mês e mantém mês sem venda como zero', async () => {
+    const { groupFinancialDataByMonth } = await import('./resultado.ts');
+    const rows = groupFinancialDataByMonth({
+      sales: [sale('2026-01-10', 100, [{ quantity: 2, unit_cost_snapshot: 20 }]), sale('2026-03-05', 50)],
+      expenses: [], startMonth: '2026-01', endMonth: '2026-03'
+    });
+    expect(rows.map(row => row.month)).toEqual(['2026-01', '2026-02', '2026-03']);
+    expect(rows[0].summary.revenue).toBe(100);
+    expect(rows[1].summary.revenue).toBe(0);
+    expect(rows[1].orders).toBe(0);
+    expect(rows[1].unitsSold).toBe(0);
+  });
+
+  it('soma corretamente seis meses e exclui custos estimados do lucro principal', async () => {
+    const { groupFinancialDataByMonth, summarizeSixMonthPeriod } = await import('./resultado.ts');
+    const sales = [
+      sale('2026-01-10', 100, [{ quantity: 2, unit_cost_snapshot: 10, unit_cost_source: 'historical' }]),
+      sale('2026-02-10', 200, [{ quantity: 1, unit_cost_snapshot: 50, unit_cost_source: 'estimated' }]),
+      sale('2026-06-10', 300, [{ quantity: 3, unit_cost_snapshot: 20, unit_cost_source: 'confirmed' }])
+    ];
+    const monthly = groupFinancialDataByMonth({ sales, expenses: [{ purchase_date: '2026-02-05', total_amount: 15, category: 'other', expense_type: 'operational' }], startMonth: '2026-01', endMonth: '2026-06' });
+    const period = summarizeSixMonthPeriod(monthly, '2026-06');
+    expect(period.revenue).toBe(600);
+    expect(period.orders).toBe(3);
+    expect(period.unitsSold).toBe(6);
+    expect(period.productionCost).toBe(80);
+    expect(period.estimatedCostItems).toBe(1);
+    expect(period.netProfit).toBe(505);
+  });
+
+  it('compara crescimento positivo e queda', async () => {
+    const { compareFinancialPeriods } = await import('./resultado.ts');
+    const growth = compareFinancialPeriods({ revenue: 150 }, { revenue: 100 });
+    const decline = compareFinancialPeriods({ revenue: 75 }, { revenue: 100 });
+    expect(growth.revenue.absolute).toBe(50);
+    expect(growth.revenue.percentage).toBe(50);
+    expect(growth.revenue.direction).toBe('positive');
+    expect(decline.revenue.absolute).toBe(-25);
+    expect(decline.revenue.percentage).toBe(-25);
+    expect(decline.revenue.direction).toBe('negative');
+  });
+
+  it('não gera Infinity ou NaN quando o semestre anterior é zero', async () => {
+    const { compareFinancialPeriods } = await import('./resultado.ts');
+    const result = compareFinancialPeriods({ revenue: 100 }, { revenue: 0 });
+    expect(result.revenue.isNew).toBe(true);
+    expect(result.revenue.percentage).toBeNull();
+    expect(Number.isFinite(result.revenue.absolute)).toBe(true);
+  });
+
+  it('calcula ticket médio e média mensal corretamente', async () => {
+    const { groupFinancialDataByMonth, summarizeSixMonthPeriod } = await import('./resultado.ts');
+    const monthly = groupFinancialDataByMonth({
+      sales: [sale('2026-01-10', 100), sale('2026-02-10', 200)],
+      expenses: [], startMonth: '2026-01', endMonth: '2026-06'
+    });
+    const period = summarizeSixMonthPeriod(monthly, '2026-06');
+    expect(period.averageTicket).toBe(150);
+    expect(period.averageMonthlyRevenue).toBe(50);
+  });
+
+  it('compara margem em pontos percentuais', async () => {
+    const { compareFinancialPeriods } = await import('./resultado.ts');
+    const result = compareFinancialPeriods({ margin: 35 }, { margin: 20 });
+    expect(result.margin.absolute).toBe(15);
+    expect(result.margin.unit).toBe('pp');
+    expect(result.margin.percentage).toBe(75);
+  });
+});
+

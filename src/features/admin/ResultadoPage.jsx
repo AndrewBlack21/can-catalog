@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, BarChart3, Boxes, CalendarDays, CircleAlert, CircleDollarSign, Coins, Package, Pencil, Plus, Printer, PackagePlus, RefreshCw, Save, TrendingDown, TrendingUp, Wallet, X } from 'lucide-react';
 import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
-import { analyzeProduct, calculateFinancialSummary, getEffectiveCost, getResultStatus, money, monthKey } from '../../lib/resultado.ts';
+import { analyzeProduct, calculateFinancialSummary, compareFinancialPeriods, getEffectiveCost, getResultStatus, groupFinancialDataByMonth, money, monthKey, shiftMonth, summarizeSixMonthPeriod } from '../../lib/resultado.ts';
 import { calculateProductionUnitCost } from '../../lib/production.js';
 import '../../styles/resultado.css';
 
@@ -30,6 +30,32 @@ function ResultBanner({ title, summary }) {
       <small>{title} · resultado com custos históricos/confirmados, taxas, frete e despesas; estimativas ficam separadas</small></div>
     <div><strong>{money(summary.netProfit)}</strong><small>Margem líquida {percentLabel(summary.margin)} sobre {money(summary.revenue)} de faturamento</small></div>
   </section>;
+}
+
+
+
+const shortMonthLabel = value => {
+  if (!value) return '—';
+  const [year, month] = value.split('-').map(Number);
+  return `${['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][month - 1]}/${year}`;
+};
+const formatPeriod = (start, end) => `${shortMonthLabel(start)} a ${shortMonthLabel(end)}`;
+const signedPercent = value => (value > 0 ? '+' : '') + Number(value || 0).toFixed(1).replace('.', ',') + '%';
+
+function GrowthMetric({ label, indicator, formatValue = money, suffix = '' }) {
+  const Icon = indicator.direction === 'positive' ? TrendingUp : indicator.direction === 'negative' ? TrendingDown : null;
+  const variation = indicator.unit === 'pp'
+    ? `${indicator.absolute > 0 ? '+' : ''}${indicator.absolute.toFixed(1).replace('.', ',')} p.p.`
+    : formatValue(indicator.absolute);
+  return <article className="resultado-growth-metric">
+    <small>{label}</small>
+    <strong>{formatValue(indicator.current)}{suffix}</strong>
+    <span className="resultado-growth-compare">Anterior: {formatValue(indicator.previous)}{suffix}</span>
+    <span className={'resultado-growth-change ' + indicator.direction}>
+      {Icon && <Icon size={14}/>}
+      {indicator.hasBase ? `${variation} · ${signedPercent(indicator.percentage)}` : indicator.isNew ? 'Novo · sem base de comparação' : 'Sem variação'}
+    </span>
+  </article>;
 }
 
 export default function ResultadoPage() {
@@ -95,6 +121,16 @@ export default function ResultadoPage() {
   const monthSummary = useMemo(() => calculateFinancialSummary({ sales: monthSales, items: monthItems, expenses: expenses.filter(item => monthKey(item.purchase_date) === month) }), [monthSales, monthItems, expenses, month]);
   const allItems = useMemo(() => sales.flatMap(sale => sale.sale_items || []), [sales]);
   const totalSummary = useMemo(() => calculateFinancialSummary({ sales, items: allItems, expenses }), [sales, allItems, expenses]);
+  const monthlyFinancialData = useMemo(() => groupFinancialDataByMonth({
+    sales, expenses, startMonth: shiftMonth(month, -11), endMonth: month
+  }), [sales, expenses, month]);
+  const currentSixMonthSummary = useMemo(() => summarizeSixMonthPeriod(monthlyFinancialData, month), [monthlyFinancialData, month]);
+  const previousSixMonthSummary = useMemo(() => summarizeSixMonthPeriod(
+    groupFinancialDataByMonth({ sales, expenses, startMonth: shiftMonth(month, -11), endMonth: shiftMonth(month, -6) }),
+    shiftMonth(month, -6)
+  ), [sales, expenses, month]);
+  const sixMonthComparison = useMemo(() => compareFinancialPeriods(currentSixMonthSummary, previousSixMonthSummary), [currentSixMonthSummary, previousSixMonthSummary]);
+
   const productPerformance = useMemo(() => {
     const map = new Map();
     monthItems.forEach(item => {
@@ -278,6 +314,52 @@ export default function ResultadoPage() {
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">CONTROLE DE FABRICAÇÃO</span><h2>Produção do <em>mês.</em></h2><p>Estes valores mostram o que foi fabricado e o custo histórico dos lotes. Não são somados novamente ao lucro: o custo entra no resultado quando a unidade é vendida.</p></div><button className="button button-outline" type="button" onClick={() => navigate("/adm/producao/lotes")}>Ver lotes e registrar</button></div>
             <div className="resultado-investment-stats"><div><small>Unidades produzidas</small><strong>{monthProducedUnits}</strong></div><div><small>Custo dos lotes produzidos</small><strong>{money(monthProducedCost)}</strong></div><div><small>Lotes concluídos</small><strong>{monthBatches.length}</strong></div></div>
+          </section>
+          <section className="resultado-panel resultado-growth-panel">
+            <div className="resultado-panel-heading">
+              <div><span className="eyebrow">EVOLUÇÃO DA EMPRESA</span><h2>Crescimento <em>semestral.</em></h2>
+                <p>Compare os seis meses selecionados com os seis meses imediatamente anteriores. Os custos estimados não entram no lucro líquido.</p>
+              </div>
+            </div>
+            <div className={'resultado-growth-highlight ' + (sixMonthComparison.revenue.direction === 'positive' ? 'positive' : sixMonthComparison.revenue.direction === 'negative' ? 'negative' : 'neutral')}>
+              {previousSixMonthSummary.revenue === 0
+                ? 'Sem base de comparação ainda: não houve faturamento no semestre anterior.'
+                : sixMonthComparison.revenue.direction === 'positive'
+                  ? `Cresceu ${signedPercent(sixMonthComparison.revenue.percentage)} em faturamento contra o semestre anterior.`
+                  : sixMonthComparison.revenue.direction === 'negative'
+                    ? `Caiu ${Math.abs(sixMonthComparison.revenue.percentage).toFixed(1).replace('.', ',')}% em faturamento contra o semestre anterior.`
+                    : 'O faturamento permaneceu igual ao semestre anterior.'}
+            </div>
+            <div className="resultado-growth-periods">
+              <span><small>Semestre atual</small><strong>{formatPeriod(currentSixMonthSummary.startMonth, currentSixMonthSummary.endMonth)}</strong></span>
+              <span><small>Semestre anterior</small><strong>{formatPeriod(previousSixMonthSummary.startMonth, previousSixMonthSummary.endMonth)}</strong></span>
+            </div>
+            <div className="resultado-growth-grid">
+              <GrowthMetric label="Faturamento" indicator={sixMonthComparison.revenue}/>
+              <GrowthMetric label="Pedidos" indicator={sixMonthComparison.orders} formatValue={value => Number(value).toLocaleString('pt-BR')}/>
+              <GrowthMetric label="Ticket médio" indicator={sixMonthComparison.averageTicket}/>
+              <GrowthMetric label="Unidades vendidas" indicator={sixMonthComparison.unitsSold} formatValue={value => Number(value).toLocaleString('pt-BR')}/>
+              <GrowthMetric label="Lucro líquido" indicator={sixMonthComparison.netProfit}/>
+              <GrowthMetric label="Margem líquida" indicator={sixMonthComparison.margin} formatValue={value => Number(value).toFixed(1).replace('.', ',') + '%'} />
+              <GrowthMetric label="Média mensal de faturamento" indicator={sixMonthComparison.averageMonthlyRevenue}/>
+            </div>
+            {(currentSixMonthSummary.estimatedCostItems + currentSixMonthSummary.missingCostItems + previousSixMonthSummary.estimatedCostItems + previousSixMonthSummary.missingCostItems) > 0 &&
+              <p className="resultado-growth-warning">Atenção: nos períodos comparados há {currentSixMonthSummary.estimatedCostItems + previousSixMonthSummary.estimatedCostItems} item(ns) com custo estimado e {currentSixMonthSummary.missingCostItems + previousSixMonthSummary.missingCostItems} sem custo registrado. Esses itens não entram no custo de produção nem no lucro principal.</p>}
+            <div className="resultado-growth-history">
+              <h3>Últimos 12 meses</h3>
+              <p>Faturamento, pedidos e lucro líquido mês a mês, incluindo meses sem movimentação.</p>
+              <div className="resultado-growth-table-wrap">
+                <table className="resultado-growth-table">
+                  <thead><tr><th>Mês</th><th>Faturamento</th><th>Pedidos</th><th>Lucro líquido</th></tr></thead>
+                  <tbody>{monthlyFinancialData.map(row => <tr key={row.month}>
+                    <th scope="row">{shortMonthLabel(row.month)}</th>
+                    <td>{money(row.summary.revenue)}</td>
+                    <td>{row.orders}</td>
+                    <td className={row.summary.netProfit < 0 ? 'negative' : row.summary.netProfit > 0 ? 'positive' : ''}>{money(row.summary.netProfit)}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
+            </div>
           </section>
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">RETORNO DO INVESTIMENTO</span><h2>Recuperação do <em>caixa.</em></h2><p>A recuperação considera o resultado acumulado depois dos custos de produção, taxas, fretes e despesas operacionais. Equipamentos ficam classificados separadamente.</p></div><strong>{money(totalSummary.recovered)} <small>recuperados</small></strong></div>
