@@ -207,7 +207,7 @@ export default function ResultadoPage() {
       const currentEstimate = product ? resolveUnitCost(product) : null;
       return { item, cost: currentEstimate?.unitCost == null ? null : { unit_cost: currentEstimate.unitCost } };
     }).filter(row => row.cost);
-    if (!candidates.length) { setError('Cadastre primeiro a ficha de custo dos produtos para preencher o histórico.'); return; }
+    if (!candidates.length) { setError('Cadastre uma ficha de produção atual para calcular os custos estimados pendentes.'); return; }
     if (!window.confirm('Preencher ' + candidates.length + ' item(ns) com uma estimativa baseada nas configurações atuais de produção? Esses valores serão marcados como estimados, não como custos históricos. O valor de venda não será alterado.')) return;
     setBusy(true); setError(''); setNotice('');
     let failed = false;
@@ -290,7 +290,7 @@ export default function ResultadoPage() {
             {productPerformance.length ? <div className="resultado-product-list">{productPerformance.map(row => <article key={row.name}><div><strong>{row.name}</strong><small>{row.quantity} unidade(s) · receita {money(row.revenue)}</small></div><div className="resultado-product-profit"><strong>{row.hasMissingCost ? 'Custo pendente' : money(row.profit)}</strong><small>{row.hasMissingCost ? 'Cadastre o custo' : 'Lucro antes de taxas/frete'}</small></div></article>)}</div> : <div className="empty-state">Não há vendas registradas neste mês.</div>}
           </section>
           <section className="resultado-panel">
-            <div className="resultado-panel-heading"><div><span className="eyebrow">HISTÓRICO</span><h2>Visão <em>acumulada.</em></h2></div><button className="button button-outline" onClick={backfillCosts} disabled={busy}>Preencher custos das vendas antigas</button></div>
+            <div className="resultado-panel-heading"><div><span className="eyebrow">HISTÓRICO</span><h2>Visão <em>acumulada.</em></h2></div><button className="button button-outline" onClick={backfillCosts} disabled={busy}>Estimar custos sem histórico</button></div>
             <ResultBanner title="Resultado acumulado" summary={totalSummary}/>
             <div className="resultado-investment-stats">
               <div><small>Receita líquida</small><strong>{money(totalSummary.revenue - totalSummary.fees - totalSummary.shipping)}</strong></div>
