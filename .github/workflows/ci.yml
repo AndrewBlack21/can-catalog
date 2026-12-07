@@ -127,14 +127,15 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: latest
-      - name: Defer audit and grants migrations
+      - name: Defer migrations after the pre-security baseline
         run: |
           mkdir -p "$RUNNER_TEMP/deferred-migrations"
-          for migration in \
-            202611300002_audit_log_and_record_authorship.sql \
-            202611300003_harden_public_grants.sql \
-            202611300004_restrict_public_column_reads.sql; do
-            mv "supabase/migrations/$migration" "$RUNNER_TEMP/deferred-migrations/"
+          for migration in supabase/migrations/*.sql; do
+            filename="${migration##*/}"
+            version="${filename%%_*}"
+            if [[ "$version" > "202611300001" ]]; then
+              mv "$migration" "$RUNNER_TEMP/deferred-migrations/"
+            fi
           done
       - name: Start isolated PostgreSQL 17 Supabase
         run: supabase start -x studio,edge-runtime,logflare,vector
@@ -149,7 +150,7 @@ jobs:
           DB_URL="$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
           test -n "$DB_URL"
           psql "$DB_URL" --set ON_ERROR_STOP=1 --file supabase/fixtures/pre_security_migration_data.sql
-      - name: Apply audit, authorship and grants migrations
+      - name: Apply deferred migrations in version order
         run: |
           cp "$RUNNER_TEMP/deferred-migrations/"*.sql supabase/migrations/
           supabase migration up --local
