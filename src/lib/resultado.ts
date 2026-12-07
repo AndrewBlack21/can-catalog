@@ -4,7 +4,12 @@ export function calculateFinancialSummary({ sales = [], expenses = [], items = [
   const revenue = sales.reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0);
   const fees = sales.reduce((sum, sale) => sum + Number(sale.fee_amount || 0), 0);
   const shipping = sales.reduce((sum, sale) => sum + Number(sale.shipping_cost || 0), 0);
-  const productionCost = items.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unit_cost_snapshot || 0), 0);
+  // Custos estimados ficam separados: só custos históricos ou confirmados
+  // entram no resultado principal. Assim uma estimativa não se passa por fato.
+  const confirmedItems = items.filter(item => item.unit_cost_snapshot != null && item.unit_cost_source !== 'estimated');
+  const estimatedItems = items.filter(item => item.unit_cost_snapshot != null && item.unit_cost_source === 'estimated');
+  const productionCost = confirmedItems.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unit_cost_snapshot || 0), 0);
+  const estimatedProductionCost = estimatedItems.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unit_cost_snapshot || 0), 0);
   const grossProfit = revenue - productionCost;
   // Compras de materiais/insumos entram no caixa; o custo é reconhecido na venda
   // pela ficha/lote, evitando descontar a mesma matéria-prima duas vezes.
@@ -13,6 +18,7 @@ export function calculateFinancialSummary({ sales = [], expenses = [], items = [
     .filter(item => item.expense_type !== 'investment' && !materialCategories.has(item.category))
     .reduce((sum, item) => sum + Number(item.total_amount || 0), 0);
   const netProfit = revenue - productionCost - fees - shipping - operationalExpenses;
+  const estimatedNetProfit = netProfit - estimatedProductionCost;
   const investment = expenses.filter(item => item.expense_type === 'investment').reduce((sum, item) => sum + Number(item.total_amount || 0), 0);
   const paid = expenses.reduce((sum, item) => {
     const amount = Number(item.total_amount || 0);
@@ -22,7 +28,9 @@ export function calculateFinancialSummary({ sales = [], expenses = [], items = [
   }, 0);
   const cashBeforeExpenses = revenue - fees - shipping;
   return {
-    revenue, fees, shipping, productionCost, operationalExpenses, grossProfit, netProfit, investment,
+    revenue, fees, shipping, productionCost, estimatedProductionCost, estimatedNetProfit,
+    confirmedCostItems: confirmedItems.length, estimatedCostItems: estimatedItems.length,
+    operationalExpenses, grossProfit, netProfit, investment,
     recovered: Math.min(Math.max(0, netProfit), investment),
     remainingInvestment: Math.max(0, investment - netProfit),
     cashBalance: cashBeforeExpenses - paid,
