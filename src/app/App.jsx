@@ -12,6 +12,13 @@ const CustomerQuotePage = lazy(() => import('../features/admin/CustomerQuotePage
 const SalesPage = lazy(() => import('../features/admin/SalesPage.jsx'));
 const ExpensesPage = lazy(() => import('../features/admin/ExpensesPage.jsx'));
 const InfinitePayPage = lazy(() => import('../features/admin/InfinitePayPage.jsx'));
+const ResultadoPage = lazy(() => import('../features/admin/ResultadoPage.jsx'));
+const ProductionSettingsPage = lazy(() => import('../features/admin/ProductionSettingsPage.jsx'));
+const ProductionBatchesPage = lazy(() => import('../features/admin/ProductionBatchesPage.jsx'));
+
+function AdminPageFallback() {
+  return <div className="empty-state" role="status" aria-live="polite">Carregando seção administrativa...</div>;
+}
 
 function BackToTop() {
   const [visible, setVisible] = useState(false);
@@ -50,12 +57,15 @@ export default function App() {
             <Route path="/produto/:slug" element={<ProductPage />} />
             <Route path="/adm" element={<LoginPage />} />
             <Route element={<RequireAdmin />}>
-              <Route path="/adm/painel" element={<DashboardPage />} />
-              <Route path="/adm/orcamento-3d" element={<PrintCostPage />} />
-              <Route path="/adm/orcamentos" element={<CustomerQuotePage />} />
-              <Route path="/adm/vendas" element={<SalesPage />} />
-              <Route path="/adm/gastos" element={<ExpensesPage />} />
-              <Route path="/adm/infinitepay" element={<InfinitePayPage />} />
+              <Route path="/adm/painel" element={<Suspense fallback={<AdminPageFallback />}><DashboardPage /></Suspense>} />
+              <Route path="/adm/orcamento-3d" element={<Suspense fallback={<AdminPageFallback />}><PrintCostPage /></Suspense>} />
+              <Route path="/adm/orcamentos" element={<Suspense fallback={<AdminPageFallback />}><CustomerQuotePage /></Suspense>} />
+              <Route path="/adm/vendas" element={<Suspense fallback={<AdminPageFallback />}><SalesPage /></Suspense>} />
+              <Route path="/adm/gastos" element={<Suspense fallback={<AdminPageFallback />}><ExpensesPage /></Suspense>} />
+              <Route path="/adm/infinitepay" element={<Suspense fallback={<AdminPageFallback />}><InfinitePayPage /></Suspense>} />
+              <Route path="/adm/resultado" element={<Suspense fallback={<AdminPageFallback />}><ResultadoPage /></Suspense>} />
+              <Route path="/adm/producao" element={<Suspense fallback={<AdminPageFallback />}><ProductionSettingsPage /></Suspense>} />
+              <Route path="/adm/producao/lotes" element={<Suspense fallback={<AdminPageFallback />}><ProductionBatchesPage /></Suspense>} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

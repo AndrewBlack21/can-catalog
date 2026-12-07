@@ -1,0 +1,18 @@
+.admin-shell [data-sonner-toaster] {
+  --normal-bg: var(--admin-surface, #fffefa);
+  --normal-text: var(--admin-text, #252b22);
+  --normal-border: var(--admin-border, #e3e1d6);
+  --success-bg: var(--admin-accent-soft, #e8ede2);
+  --success-border: var(--admin-accent, #8fa080);
+  --success-text: var(--admin-primary, #233a22);
+  --error-bg: var(--admin-danger-soft, #f8e9e4);
+  --error-border: var(--admin-danger, #9b4e40);
+  font-family: inherit;
+}
+.admin-shell .admin-toast {
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgb(25 35 22 / 12%);
+  font-family: inherit;
+}
+.admin-shell .admin-toast-title { font-weight: 700; }
+.admin-shell .admin-toast-description { color: var(--admin-text-muted); }

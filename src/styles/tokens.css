@@ -43,3 +43,25 @@ a {
 button {
   cursor: pointer;
 }
+
+/* Administrative workspace tokens — scoped by naming to avoid changing the public catalog. */
+:root {
+  --admin-canvas: #f3f1e9;
+  --admin-surface: #fffefa;
+  --admin-surface-muted: #f8f7f1;
+  --admin-border: #e3e1d6;
+  --admin-text: #252b22;
+  --admin-text-muted: #74786d;
+  --admin-primary: #233a22;
+  --admin-primary-hover: #172819;
+  --admin-accent: #8fa080;
+  --admin-accent-soft: #e8ede2;
+  --admin-warning: #a66a27;
+  --admin-warning-soft: #f7eddd;
+  --admin-danger: #9b4e40;
+  --admin-danger-soft: #f8e9e4;
+  --admin-radius-sm: 8px;
+  --admin-radius-md: 14px;
+  --admin-radius-lg: 20px;
+  --admin-shadow-card: 0 8px 28px rgb(35 58 34 / 5%);
+}

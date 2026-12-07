@@ -16,7 +16,7 @@ const methods = [
   { value: 'credit', label: 'Crédito' }, { value: 'debit', label: 'Débito' },
   { value: 'pix', label: 'Pix' }, { value: 'cash', label: 'Dinheiro' }, { value: 'transfer', label: 'Transferência' }
 ];
-const blank = () => ({ title: '', category: 'filament', filament_type_id: '', supplier: '', purchase_date: today(), total_amount: '', payment_method: 'credit', installments_count: '1', installments_paid: '0', first_due_date: today(), description: '' });
+const blank = () => ({ title: '', category: 'filament', expense_type: 'operational', filament_type_id: '', supplier: '', purchase_date: today(), total_amount: '', payment_method: 'credit', installments_count: '1', installments_paid: '0', first_due_date: today(), description: '' });
 const paidAmount = item => item.payment_method === 'credit' ? Number((Number(item.total_amount) * Number(item.installments_paid) / Number(item.installments_count)).toFixed(2)) : Number(item.total_amount);
 const labelFor = (list, value) => list.find(item => item.value === value)?.label || value;
 const dateLabel = value => value ? new Date(value + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
@@ -110,6 +110,7 @@ export default function ExpensesPage() {
       const payload = {
         title: form.title.trim(),
         category: form.category,
+        expense_type: form.expense_type,
         filament_type_id: form.category === 'filament' ? (form.filament_type_id || null) : null,
         supplier: form.supplier.trim() || null,
         purchase_date: form.purchase_date,
@@ -141,7 +142,7 @@ export default function ExpensesPage() {
   }
   function editExpense(item) {
     setEditingId(item.id);
-    setForm({ title: item.title, category: item.category, filament_type_id: item.filament_type_id || '', supplier: item.supplier || '', purchase_date: item.purchase_date, total_amount: String(item.total_amount), payment_method: item.payment_method, installments_count: String(item.installments_count), installments_paid: String(item.installments_paid), first_due_date: item.first_due_date || today(), description: item.description || '' });
+    setForm({ title: item.title, category: item.category, expense_type: item.expense_type || 'operational', filament_type_id: item.filament_type_id || '', supplier: item.supplier || '', purchase_date: item.purchase_date, total_amount: String(item.total_amount), payment_method: item.payment_method, installments_count: String(item.installments_count), installments_paid: String(item.installments_paid), first_due_date: item.first_due_date || today(), description: item.description || '' });
     setError(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   async function deleteExpense(item) {
@@ -176,6 +177,7 @@ export default function ExpensesPage() {
         <form className="product-form" onSubmit={saveExpense}>
           <div className="admin-form-grid">
             <label>Descrição da compra<input required maxLength={160} value={form.title} onChange={e => updateForm('title', e.target.value)} placeholder="Ex.: Filamento PLA verde oliva 1 kg"/></label>
+            <label>Classificação financeira<select value={form.expense_type} onChange={e => updateForm('expense_type', e.target.value)}><option value="operational">Despesa operacional</option><option value="investment">Investimento / equipamento</option></select><small>Equipamentos são investimento. Filamentos, materiais e embalagens entram no caixa; o custo deles é reconhecido quando a peça é vendida, para não duplicar o lucro.</small></label>
             <label>Categoria<select value={form.category} onChange={e => { updateForm('category', e.target.value); if (e.target.value !== 'filament') updateForm('filament_type_id', ''); }}>{categories.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
             {form.category === 'filament' && <label>Filamento cadastrado no Orçamento 3D<select value={form.filament_type_id} onChange={e => selectFilament(e.target.value)}><option value=''>Compra avulsa / não vincular</option>{filamentTypes.map(item => <option key={item.id} value={item.id}>{item.name} · {item.material}{item.color ? ' · ' + item.color : ''}{item.active ? '' : ' (inativo)'}</option>)}</select><small>Selecione um rolo já cadastrado para preencher descrição e valor com os dados registrados no Orçamento 3D.</small></label>}
             <label>Valor total da compra (R$)<input required type="number" min="0.01" step="0.01" value={form.total_amount} onChange={e => updateForm('total_amount', e.target.value)} placeholder="Ex.: 129,90"/></label>
@@ -206,7 +208,7 @@ export default function ExpensesPage() {
             const paid = paidAmount(item), pending = Math.max(0, Number(item.total_amount) - paid), settled = pending < 0.01;
             return <article className="expense-row" key={item.id}>
               <div className="expense-date"><CalendarDays size={15}/><span>{dateLabel(item.purchase_date)}</span></div>
-              <div className="expense-main"><strong>{item.title}</strong><small>{labelFor(categories,item.category)}{item.filament_type_id && filamentTypes.find(f => f.id === item.filament_type_id) ? ' · Vinculado: ' + (() => { const f = filamentTypes.find(row => row.id === item.filament_type_id); return `${f.name} ${f.material}${f.color ? ' · ' + f.color : ''}`; })() : ''}{item.supplier ? ' · ' + item.supplier : ''}</small><div className="expense-tags"><span>{labelFor(methods,item.payment_method)}</span><span className={settled ? 'expense-paid' : 'expense-pending'}>{settled ? 'Quitado' : item.installments_paid + '/' + item.installments_count + ' parcelas pagas'}</span></div>{item.description && <p>{item.description}</p>}</div>
+              <div className="expense-main"><strong>{item.title}</strong><small>{labelFor(categories,item.category)} · {item.expense_type === 'investment' ? 'Investimento' : 'Despesa operacional'}{item.filament_type_id && filamentTypes.find(f => f.id === item.filament_type_id) ? ' · Vinculado: ' + (() => { const f = filamentTypes.find(row => row.id === item.filament_type_id); return `${f.name} ${f.material}${f.color ? ' · ' + f.color : ''}`; })() : ''}{item.supplier ? ' · ' + item.supplier : ''}</small><div className="expense-tags"><span>{labelFor(methods,item.payment_method)}</span><span className={settled ? 'expense-paid' : 'expense-pending'}>{settled ? 'Quitado' : item.installments_paid + '/' + item.installments_count + ' parcelas pagas'}</span></div>{item.description && <p>{item.description}</p>}</div>
               <div className="expense-values"><strong>{money(item.total_amount)}</strong><small>Pago: {money(paid)}</small>{pending > 0 && <small className="expense-due">Pendente: {money(pending)}</small>}</div>
               <div className="expense-actions"><button type="button" className="button button-outline" onClick={() => editExpense(item)} disabled={busy}><Pencil size={14}/> Editar</button><button type="button" className="admin-delete-button" aria-label={'Excluir ' + item.title} onClick={() => deleteExpense(item)} disabled={busy}><Trash2 size={15}/></button></div>
             </article>;

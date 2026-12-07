@@ -4,7 +4,6 @@ import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyb
 import { CSS } from '@dnd-kit/utilities';
 import { useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Calculator, ChartNoAxesCombined, ImagePlus, LogOut, Megaphone, Package, PackagePlus, Palette, Pencil, RefreshCw, Save, Search, ShieldCheck, Star, Trash2, Wallet, X } from 'lucide-react';
-import Header from '../../components/Header.jsx';
 import { supabase } from '../../lib/supabase.js';
 import { formatCurrency } from '../../utils/formatCurrency.js';
 import { productMediaUrl } from '../../utils/productMediaUrl.js';
@@ -395,10 +394,10 @@ export default function DashboardPage() {
     await loadData(); setSelectedProducts([]); setNotice(selectedVisible.length + (selectedVisible.length === 1 ? ' produto atualizado.' : ' produtos atualizados.')); setBusy(false);
   }
 
-  return <><Header admin/><main className="admin-main">
-    <div className="admin-title-row"><div><span className="eyebrow"><ShieldCheck size={14}/> PAINEL RESTRITO</span><h1>Seu catálogo,<br/><em>sob controle.</em></h1><p>Gerencie os produtos que aparecem na vitrine CAN Group.</p></div><div className="admin-title-actions"><button className="button button-dark" onClick={() => navigate("/adm/vendas")}><ChartNoAxesCombined size={16}/> Controle de vendas</button><button className="button button-outline" onClick={() => navigate("/adm/gastos")}><Wallet size={16}/> Gastos da CAN</button><button className="button button-outline" onClick={() => navigate("/adm/orcamento-3d")}><Calculator size={16}/> Orçamento 3D</button><button className="button button-outline" onClick={() => navigate("/adm/orcamentos")}><Calculator size={16}/> Orçamentos de clientes</button><button className="button infinitepay-admin-link" onClick={() => navigate("/adm/infinitepay")}><span className="infinitepay-button-mark" aria-hidden="true">i</span> InfinitePay</button><button className="button button-outline" onClick={logout}><LogOut size={16}/> Sair</button></div></div>
-    <div className="admin-workspace">
-      <aside className="admin-sidebar" aria-label="Navegação do painel administrativo">
+  return <><main className="admin-main dashboard-page">
+    <div className="admin-title-row dashboard-hero"><div className="dashboard-hero-copy"><span className="eyebrow"><ShieldCheck size={14}/> PAINEL RESTRITO</span><h1>Seu catálogo,<br/><em>sob controle.</em></h1><p>Gerencie os produtos que aparecem na vitrine CAN Group.</p></div><div className="admin-title-actions dashboard-quick-actions"><button className="button button-dark" onClick={() => navigate("/adm/resultado")}><ChartNoAxesCombined size={16}/> Resultado da CAN</button><button className="button button-dark" onClick={() => navigate("/adm/vendas")}><ChartNoAxesCombined size={16}/> Controle de vendas</button><button className="button button-outline" onClick={() => navigate("/adm/gastos")}><Wallet size={16}/> Gastos da CAN</button><button className="button button-outline" onClick={() => navigate("/adm/orcamento-3d")}><Calculator size={16}/> Orçamento 3D</button><button className="button button-outline" onClick={() => navigate("/adm/orcamentos")}><Calculator size={16}/> Orçamentos de clientes</button><button className="button infinitepay-admin-link" onClick={() => navigate("/adm/infinitepay")}><span className="infinitepay-button-mark" aria-hidden="true">i</span> InfinitePay</button><button className="button button-outline" onClick={logout}><LogOut size={16}/> Sair</button></div></div>
+    <div className="admin-workspace dashboard-workspace">
+      <aside className="admin-sidebar dashboard-section-nav" aria-label="Navegação do painel administrativo">
         <span className="admin-sidebar-label">GERENCIAMENTO</span>
         <nav className="admin-sidebar-nav">
           <button type="button" className={activeAdminSection === 'products' ? 'admin-sidebar-link active' : 'admin-sidebar-link'} onClick={() => setActiveAdminSection('products')} aria-current={activeAdminSection === 'products' ? 'page' : undefined}>
@@ -407,18 +406,21 @@ export default function DashboardPage() {
           <button type="button" className={activeAdminSection === 'personalization' ? 'admin-sidebar-link active' : 'admin-sidebar-link'} onClick={() => setActiveAdminSection('personalization')} aria-current={activeAdminSection === 'personalization' ? 'page' : undefined}>
             <Palette size={18} /><span>Personalização</span>
           </button>
+          <button type="button" className="admin-sidebar-link" onClick={() => navigate('/adm/resultado')}>
+            <ChartNoAxesCombined size={18} /><span>Resultado da CAN</span>
+          </button>
           <div className="admin-sidebar-link is-upcoming" aria-disabled="true" title="Área reservada para campanhas futuras">
             <Megaphone size={18} /><span>Campanhas</span><small>Em breve</small>
           </div>
         </nav>
       </aside>
-      <div className="admin-workspace-content">
+      <div className="admin-workspace-content dashboard-workspace-content">
         {activeAdminSection === 'personalization' ? <SeasonalSettings /> : <>
-    <div className="stats-grid"><div className="stat-card"><span>Produtos cadastrados</span><strong>{products.length}</strong></div><div className="stat-card"><span>Publicados</span><strong>{products.filter(p => p.published).length}</strong></div><div className="stat-card"><span>Categorias ativas</span><strong>{categories.filter(c => c.active).length}</strong></div><div className="stat-card"><span>Mídias pendentes de migração</span><strong>{pendingMediaCount}</strong></div></div>
+    <div className="stats-grid dashboard-metrics"><div className="stat-card"><span>Produtos cadastrados</span><strong>{products.length}</strong></div><div className="stat-card"><span>Publicados</span><strong>{products.filter(p => p.published).length}</strong></div><div className="stat-card"><span>Categorias ativas</span><strong>{categories.filter(c => c.active).length}</strong></div><div className="stat-card"><span>Mídias pendentes de migração</span><strong>{pendingMediaCount}</strong></div></div>
     {error && <div className="form-error" role="alert">{error}</div>}{notice && <div className="admin-success" role="status">{notice}</div>}
-    <section className="admin-editor">
-      <div className="admin-section-heading"><div><h2>{editingId ? 'Editar produto' : 'Cadastrar produto'}</h2><p>Use fotos reais dos itens da CAN Group. Imagens de até 5 MB e vídeos de até 200 MB.</p></div>{editingId && <button className="button button-outline" onClick={resetForm}><X size={16}/> Cancelar edição</button>}</div>
-      <form className="product-form" onSubmit={saveProduct}>
+    <section className="admin-editor dashboard-product-editor">
+      <div className="admin-section-heading dashboard-section-heading"><div><h2>{editingId ? 'Editar produto' : 'Cadastrar produto'}</h2><p>Use fotos reais dos itens da CAN Group. Imagens de até 5 MB e vídeos de até 200 MB.</p></div>{editingId && <button className="button button-outline" onClick={resetForm}><X size={16}/> Cancelar edição</button>}</div>
+      <form className="product-form dashboard-product-form" onSubmit={saveProduct}>
         <div className="admin-form-grid">
           <label>Nome do produto<input required maxLength={140} value={form.name} onChange={e => setForm({...form, name:e.target.value, slug: editingId ? form.slug : slugify(e.target.value)})} placeholder="Ex.: Chaveiro personalizado"/></label>
           <label>Slug / endereço<input required value={form.slug} onChange={e => setForm({...form, slug:slugify(e.target.value)})} placeholder="chaveiro-personalizado"/></label>
@@ -447,19 +449,19 @@ export default function DashboardPage() {
         <div className="admin-form-actions"><button className="button button-dark" disabled={busy}><Save size={16}/>{busy ? 'Salvando...' : editingId ? 'Salvar alterações' : 'Cadastrar produto'}</button><button type="button" className="button button-outline" onClick={resetForm} disabled={busy}>Limpar formulário</button></div>
       </form>
     </section>
-    <section className="admin-categories"><div><h2>Categorias</h2><p>Crie categorias para organizar a vitrine.</p></div><form onSubmit={addCategory}><input value={categoryName} onChange={e => setCategoryName(e.target.value)} required maxLength={80} placeholder="Nova categoria"/><button className="button button-dark" disabled={busy}><PackagePlus size={16}/> Adicionar</button></form><div className="admin-category-list">{categoryCounts.map(c => <span key={c.id} className="admin-category-item"><strong>{c.name}</strong><small>{c.count} produto(s)</small>{!c.active && ' (inativa)'}<button type="button" className="admin-category-delete" onClick={() => deleteCategory(c)} disabled={busy || c.count > 0} title={c.count > 0 ? 'Reclassifique os produtos para remover' : 'Remover categoria'} aria-label={'Remover categoria '+c.name}>Remover</button></span>)}<span className={uncategorizedCount ? 'category-count-warning' : ''}><strong>Sem categoria</strong><small>{uncategorizedCount} produto(s)</small></span></div>
+    <section className="admin-categories dashboard-categories"><div><h2>Categorias</h2><p>Crie categorias para organizar a vitrine.</p></div><form onSubmit={addCategory}><input value={categoryName} onChange={e => setCategoryName(e.target.value)} required maxLength={80} placeholder="Nova categoria"/><button className="button button-dark" disabled={busy}><PackagePlus size={16}/> Adicionar</button></form><div className="admin-category-list">{categoryCounts.map(c => <span key={c.id} className="admin-category-item"><strong>{c.name}</strong><small>{c.count} produto(s)</small>{!c.active && ' (inativa)'}<button type="button" className="admin-category-delete" onClick={() => deleteCategory(c)} disabled={busy || c.count > 0} title={c.count > 0 ? 'Reclassifique os produtos para remover' : 'Remover categoria'} aria-label={'Remover categoria '+c.name}>Remover</button></span>)}<span className={uncategorizedCount ? 'category-count-warning' : ''}><strong>Sem categoria</strong><small>{uncategorizedCount} produto(s)</small></span></div>
       {emptyCategories.length > 0 && <p className="category-admin-note">{emptyCategories.length} categoria(s) ainda sem produtos: {emptyCategories.map(item=>item.name).join(', ')}.</p>}</section>
-    <section className="admin-products"><div className="admin-section-heading"><div><h2>Gerenciamento de publicações</h2><p>Encontre, edite, destaque e controle a visibilidade dos produtos em um só lugar.</p></div><button className="button button-outline" onClick={loadData} disabled={busy}><RefreshCw size={15}/> Atualizar</button></div>
-      <div className="publication-overview">
+    <section className="admin-products dashboard-publications"><div className="admin-section-heading"><div><h2>Gerenciamento de publicações</h2><p>Encontre, edite, destaque e controle a visibilidade dos produtos em um só lugar.</p></div><button className="button button-outline" onClick={loadData} disabled={busy}><RefreshCw size={15}/> Atualizar</button></div>
+      <div className="publication-overview dashboard-publication-overview">
 <button type="button" className={publicationTab === 'featured' ? 'publication-stat active' : 'publication-stat'} onClick={() => setPublicationTab('featured')}><span>Destacados</span><strong>{products.filter(p => p.featured).length}</strong></button>
 <button type="button" className={publicationTab === 'unfeatured' ? 'publication-stat active' : 'publication-stat'} onClick={() => setPublicationTab('unfeatured')}><span>Não destacados</span><strong>{products.filter(p => !p.featured).length}</strong></button>
 <button type="button" className={publicationTab === 'all' ? 'publication-stat active' : 'publication-stat'} onClick={() => setPublicationTab('all')}><span>Todos</span><strong>{products.length}</strong></button>
 <button type="button" className={publicationTab === 'hidden' ? 'publication-stat active' : 'publication-stat'} onClick={() => setPublicationTab('hidden')}><span>Ocultos</span><strong>{products.filter(p => !p.published).length}</strong></button></div>
-<div className="publication-toolbar">
+<div className="publication-toolbar dashboard-publication-toolbar">
 <label className="publication-search"><Search size={17}/><input value={productSearch} onChange={event => setProductSearch(event.target.value)} placeholder="Buscar por nome, slug ou categoria..."/></label>
 <label className="publication-filter"><span>Categoria</span><select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="all">Todas</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
 <label className="publication-filter"><span>Visibilidade</span><select value={publicationFilter} onChange={event => setPublicationFilter(event.target.value)}><option value="all">Todas</option><option value="published">Publicados</option><option value="hidden">Ocultos</option></select></label></div>
-<div className="publication-bulkbar">
+<div className="publication-bulkbar dashboard-publication-bulkbar">
 <label className="publication-select-all"><input type="checkbox" checked={allVisibleSelected} onChange={toggleVisibleSelection} disabled={!filteredProducts.length}/> Selecionar resultados ({selectedVisible.length}/{filteredProducts.length})</label>
 <div className="publication-bulk-actions">
 <button type="button" className="button button-outline" onClick={() => bulkUpdate('featured', true)} disabled={busy || !selectedVisible.length}>Destacar</button>

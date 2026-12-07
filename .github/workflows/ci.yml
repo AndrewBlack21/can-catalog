@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, security/hardening]
+    branches: [main, security/hardening, feature/redesign-admin, feature/admin-visual-refresh]
   pull_request:
 
 permissions:
@@ -12,6 +12,8 @@ jobs:
   build-and-audit:
     name: Build, unit tests and dependency audit
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -21,7 +23,16 @@ jobs:
           node-version: 22
           cache: npm
       - name: Resolve test dependencies and refresh lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          TARGET_BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          if [ "$TARGET_BRANCH" = "feature/redesign-admin" ] && ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: sync package lock"
+            git push origin "HEAD:$TARGET_BRANCH"
+          fi
       - name: Install dependencies
         run: npm ci
       - name: Build production bundle
@@ -51,9 +62,9 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Set up Supabase CLI
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: ^2
       - name: Start isolated local Supabase
         run: supabase start -x studio,edge-runtime,logflare,vector
       - name: Apply migrations to local database
@@ -103,9 +114,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
       - name: Set up Supabase CLI
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: ^2
       - name: Start local Supabase services
         run: supabase start -x studio,edge-runtime,logflare,vector
       - name: Apply migrations to local database
@@ -124,17 +135,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
       - name: Set up Supabase CLI
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         with:
-          version: latest
-      - name: Defer audit and grants migrations
+          version: ^2
+      - name: Defer migrations after the pre-security baseline
         run: |
           mkdir -p "$RUNNER_TEMP/deferred-migrations"
-          for migration in \
-            202611300002_audit_log_and_record_authorship.sql \
-            202611300003_harden_public_grants.sql \
-            202611300004_restrict_public_column_reads.sql; do
-            mv "supabase/migrations/$migration" "$RUNNER_TEMP/deferred-migrations/"
+          for migration in supabase/migrations/*.sql; do
+            filename="${migration##*/}"
+            version="${filename%%_*}"
+            if [[ "$version" > "202611300001" ]]; then
+              mv "$migration" "$RUNNER_TEMP/deferred-migrations/"
+            fi
           done
       - name: Start isolated PostgreSQL 17 Supabase
         run: supabase start -x studio,edge-runtime,logflare,vector
@@ -149,7 +161,7 @@ jobs:
           DB_URL="$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
           test -n "$DB_URL"
           psql "$DB_URL" --set ON_ERROR_STOP=1 --file supabase/fixtures/pre_security_migration_data.sql
-      - name: Apply audit, authorship and grants migrations
+      - name: Apply deferred migrations in version order
         run: |
           cp "$RUNNER_TEMP/deferred-migrations/"*.sql supabase/migrations/
           supabase migration up --local
