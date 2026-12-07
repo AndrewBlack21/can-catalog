@@ -23,6 +23,7 @@ export default function ResultadoPage() {
   const [costs, setCosts] = useState([]);
   const [sales, setSales] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [batches, setBatches] = useState([]);
   const [costForm, setCostForm] = useState(blankCost);
   const [expenseForm, setExpenseForm] = useState(blankExpense);
   const [month, setMonth] = useState(currentMonth);
@@ -39,7 +40,8 @@ export default function ResultadoPage() {
       supabase.from('products').select('id,name,price,price_mode').order('name'),
       supabase.from('product_cost_versions').select('*').order('effective_from', { ascending: false }),
       supabase.from('sales').select('id,sold_at,total_amount,fee_amount,shipping_cost,notes,sale_items(id,product_id,product_name,quantity,unit_price,line_total,unit_cost_snapshot)').order('sold_at', { ascending: false }).limit(1500),
-      supabase.from('can_expenses').select('id,title,category,supplier,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type,description').order('purchase_date', { ascending: false }).limit(1500)
+      supabase.from('can_expenses').select('id,title,category,supplier,purchase_date,total_amount,payment_method,installments_count,installments_paid,expense_type,description').order('purchase_date', { ascending: false }).limit(1500),
+      supabase.from('production_batches').select('id,produced_at,quantity,total_cost,status').order('produced_at', { ascending: false }).limit(1500)
     ]);
     const failed = results.find(result => result.error);
     if (failed) setError('Não foi possível carregar os dados financeiros. ' + failed.error.message);
@@ -48,6 +50,7 @@ export default function ResultadoPage() {
       setCosts(results[1].data || []);
       setSales(results[2].data || []);
       setExpenses(results[3].data || []);
+      setBatches(results[4].data || []);
     }
     setLoading(false);
   }, []);
@@ -56,6 +59,9 @@ export default function ResultadoPage() {
 
   const monthSales = useMemo(() => sales.filter(sale => monthKey(sale.sold_at) === month), [sales, month]);
   const monthItems = useMemo(() => monthSales.flatMap(sale => sale.sale_items || []), [monthSales]);
+  const monthBatches = useMemo(() => batches.filter(batch => batch.status === 'completed' && monthKey(batch.produced_at) === month), [batches, month]);
+  const monthProducedUnits = monthBatches.reduce((sum, batch) => sum + Number(batch.quantity || 0), 0);
+  const monthProducedCost = monthBatches.reduce((sum, batch) => sum + Number(batch.total_cost || 0), 0);
   const monthSummary = useMemo(() => calculateFinancialSummary({ sales: monthSales, items: monthItems, expenses: expenses.filter(item => monthKey(item.purchase_date) === month) }), [monthSales, monthItems, expenses, month]);
   const allItems = useMemo(() => sales.flatMap(sale => sale.sale_items || []), [sales]);
   const totalSummary = useMemo(() => calculateFinancialSummary({ sales, items: allItems, expenses }), [sales, allItems, expenses]);
@@ -182,6 +188,10 @@ export default function ResultadoPage() {
             <Metric icon={Boxes} label="Custo de produção" value={money(monthSummary.productionCost)} detail={monthSummary.missingCostItems + ' item(ns) sem custo'}/>
             <Metric icon={TrendingUp} label="Lucro líquido estimado" value={money(monthSummary.netProfit)} detail={'Margem ' + monthSummary.margin.toFixed(1).replace('.', ',') + '% · após despesas'}/>
             <Metric icon={Wallet} label="Caixa após pagamentos" value={money(monthSummary.cashBalance)} detail="Receita líquida menos valores pagos"/>
+          </section>
+          <section className="resultado-panel">
+            <div className="resultado-panel-heading"><div><span className="eyebrow">CONTROLE DE FABRICAÇÃO</span><h2>Produção do <em>mês.</em></h2><p>Estes valores mostram o que foi fabricado e o custo histórico dos lotes. Não são somados novamente ao lucro: o custo entra no resultado quando a unidade é vendida.</p></div><button className="button button-outline" type="button" onClick={() => navigate("/adm/producao/lotes")}>Ver lotes e registrar</button></div>
+            <div className="resultado-investment-stats"><div><small>Unidades produzidas</small><strong>{monthProducedUnits}</strong></div><div><small>Custo dos lotes produzidos</small><strong>{money(monthProducedCost)}</strong></div><div><small>Lotes concluídos</small><strong>{monthBatches.length}</strong></div></div>
           </section>
           <section className="resultado-panel">
             <div className="resultado-panel-heading"><div><span className="eyebrow">RETORNO DO INVESTIMENTO</span><h2>Recuperação do <em>caixa.</em></h2><p>A recuperação considera o resultado acumulado depois dos custos de produção, taxas, fretes e despesas operacionais. Equipamentos ficam classificados separadamente.</p></div><strong>{money(totalSummary.recovered)} <small>recuperados</small></strong></div>
