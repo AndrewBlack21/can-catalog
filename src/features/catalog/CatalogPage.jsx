@@ -256,7 +256,22 @@ export default function CatalogPage() {
             </section>
           </div>}
           {loading ? (
-            <div className="empty-state">Carregando catálogo...</div>
+            <div className="catalog-loading" role="status" aria-label="Carregando produtos">
+              <span className="catalog-loading-label">Preparando nossa vitrine...</span>
+              <div className="product-grid product-skeleton-grid" aria-hidden="true">
+                {Array.from({ length: 8 }, (_, index) => (
+                  <div className="product-skeleton" key={index}>
+                    <div className="product-skeleton-image" />
+                    <div className="product-skeleton-content">
+                      <span className="product-skeleton-line short" />
+                      <span className="product-skeleton-line" />
+                      <span className="product-skeleton-line medium" />
+                      <span className="product-skeleton-action" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : error ? (
             <div className="empty-state">{error}</div>
           ) : visibleProducts.length ? (
