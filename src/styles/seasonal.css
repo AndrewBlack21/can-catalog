@@ -968,3 +968,108 @@ a.button-primary:focus-visible,
     font-size: 11px;
   }
 }
+
+
+/* Ajustes de usabilidade: não deixar o controle sazonal sobre o conteúdo. */
+.seasonal-snow-toggle.is-compact {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+/* Skeletons preservam a geometria dos cards durante a consulta ao catálogo. */
+.catalog-loading {
+  width: 100%;
+}
+.catalog-loading-label {
+  display: block;
+  margin: 8px 0 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.product-skeleton-grid {
+  align-items: stretch;
+}
+.product-skeleton {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--line) 78%, var(--sage));
+  border-radius: 16px;
+  background: var(--paper);
+}
+.product-skeleton-image {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: linear-gradient(100deg, var(--cream) 25%, color-mix(in srgb, var(--sage-light) 55%, white) 38%, var(--cream) 52%);
+  background-size: 220% 100%;
+  animation: catalog-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+.product-skeleton-content {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+.product-skeleton-line,
+.product-skeleton-action {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(100deg, var(--cream) 25%, color-mix(in srgb, var(--sage-light) 55%, white) 38%, var(--cream) 52%);
+  background-size: 220% 100%;
+  animation: catalog-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+.product-skeleton-line { width: 88%; }
+.product-skeleton-line.short { width: 38%; height: 8px; }
+.product-skeleton-line.medium { width: 62%; }
+.product-skeleton-action {
+  width: 58%;
+  height: 36px;
+  margin-top: 5px;
+}
+@keyframes catalog-skeleton-shimmer {
+  to { background-position-x: -220%; }
+}
+
+/* CTA de paginação com área de toque e dimensões estáveis. */
+.catalog-load-more {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 12px;
+}
+.catalog-load-more .button,
+.catalog-load-more button.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: min(100%, 340px);
+  min-width: min(260px, 100%);
+  min-height: 52px;
+  padding: 12px 24px;
+  overflow: visible;
+  white-space: normal;
+  line-height: 1.35;
+  text-align: center;
+  flex-shrink: 0;
+}
+@media (max-width: 700px) {
+  .product-skeleton { border-radius: 13px; }
+  .product-skeleton-content { padding: 10px; gap: 8px; }
+  .catalog-load-more { margin-top: 24px; }
+  .catalog-load-more .button,
+  .catalog-load-more button.button {
+    width: min(100%, 340px);
+    min-width: 0;
+    min-height: 50px;
+    padding: 12px 18px;
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-skeleton-image,
+  .product-skeleton-line,
+  .product-skeleton-action {
+    animation: none;
+  }
+}
