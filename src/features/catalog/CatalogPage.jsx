@@ -29,6 +29,7 @@ export default function CatalogPage() {
   const [salesRank, setSalesRank] = useState({});
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState("");
+  const [visibleCount, setVisibleCount] = useState(24);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -102,6 +103,10 @@ export default function CatalogPage() {
     };
   }, []);
 
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [query, category, sortBy, availabilityFilter, customOnly]);
+
   const featuredProducts = useMemo(
     () => products.filter((p) => p.featured && p.availability !== "unavailable"),
     [products],
@@ -111,13 +116,18 @@ export default function CatalogPage() {
     const filtered = products.filter((p) => {
       const text = `${p.name || ""} ${p.description || ""} ${p.categories?.name || ""}`.toLocaleLowerCase("pt-BR");
       return text.includes(query.trim().toLocaleLowerCase("pt-BR")) &&
-        (category === "all" || p.category_id === category) &&
+        (category === "all" || (category === "uncategorized" ? !p.category_id : p.category_id === category)) &&
         (availabilityFilter === "all" || p.availability === availabilityFilter) &&
         (!customOnly || p.customization_enabled) &&
         p.availability !== "unavailable";
     });
     return filtered.sort((a,b) => {
-      if (sortBy === "price_asc") return Number(a.price || 0) - Number(b.price || 0);
+      if (sortBy === "price_asc") {
+        const aQuote = a.price_mode === "quote";
+        const bQuote = b.price_mode === "quote";
+        if (aQuote !== bQuote) return aQuote ? 1 : -1;
+        return Number(a.price || 0) - Number(b.price || 0);
+      }
       if (sortBy === "price_desc") return Number(b.price || 0) - Number(a.price || 0);
       if (sortBy === "name") return a.name.localeCompare(b.name, "pt-BR");
       if (sortBy === "newest") return new Date(b.created_at || 0) - new Date(a.created_at || 0);
@@ -216,7 +226,7 @@ export default function CatalogPage() {
           {!loading && !error && newProducts.length > 0 && <section className="catalog-collection"><div className="catalog-collection-heading"><div><span className="eyebrow">CHEGARAM AGORA</span><h2>Novidades.</h2></div><span>Adicionados recentemente</span></div><div className="catalog-collection-grid">{newProducts.slice(0, 8).map(p=><ProductCard key={p.id} product={p}/>)}</div></section>}
           {!loading && !error && bestSellingProducts.length > 0 && <section className="catalog-collection"><div className="catalog-collection-heading"><div><span className="eyebrow">PREFERIDOS</span><h2>Mais <em>procurados.</em></h2></div><span>Com base nas vendas registradas</span></div><div className="catalog-collection-grid">{bestSellingProducts.slice(0, 8).map(p=><ProductCard key={p.id} product={p}/>)}</div></section>}
           {!loading && !error && customizedProducts.length > 0 && <section className="catalog-collection"><div className="catalog-collection-heading"><div><span className="eyebrow">DO SEU JEITO</span><h2>Personalizados.</h2></div><span>Peças que podem ganhar sua identidade</span></div><div className="catalog-collection-grid">{customizedProducts.slice(0, 8).map(p=><ProductCard key={p.id} product={p}/>)}</div></section>}
-          {isSupabaseConfigured && (
+          {isSupabaseConfigured && !loading && !error && (
             <div className="catalog-tools catalog-tools-sticky">
               <label className="search-field">
                 <Search size={18} />
@@ -226,6 +236,7 @@ export default function CatalogPage() {
               <div className="category-list" aria-label="Categorias do catálogo">
                 <button className={category === "all" ? "category-chip active" : "category-chip"} onClick={() => setCategory("all")}>Todos <small>{products.filter(p=>p.availability!=="unavailable").length}</small></button>
                 {categories.map((item) => <button key={item.id} className={category === item.id ? "category-chip active" : "category-chip"} onClick={() => setCategory(item.id)}>{item.name} <small>{products.filter(p=>p.category_id===item.id && p.availability!=="unavailable").length}</small></button>)}
+                <button className={category === "uncategorized" ? "category-chip active" : "category-chip"} onClick={() => setCategory("uncategorized")}>Sem categoria <small>{products.filter(p=>!p.category_id && p.availability!=="unavailable").length}</small></button>
               </div>
               <div className="catalog-control-row">
                 <span>{visibleProducts.length} {visibleProducts.length === 1 ? "produto encontrado" : "produtos encontrados"}</span>
@@ -249,11 +260,20 @@ export default function CatalogPage() {
           ) : error ? (
             <div className="empty-state">{error}</div>
           ) : visibleProducts.length ? (
-            <div className="product-grid" id="resultados">
-              {visibleProducts.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
+            <>
+              <div className="product-grid" id="resultados">
+                {visibleProducts.slice(0, visibleCount).map((p, index) => (
+                  <ProductCard key={p.id} product={p} priority={index < 4} />
+                ))}
+              </div>
+              {visibleCount < visibleProducts.length && (
+                <div className="catalog-load-more">
+                  <button type="button" className="button button-outline" onClick={() => setVisibleCount(count => count + 24)}>
+                    Ver mais produtos ({visibleProducts.length - visibleCount} restantes)
+                  </button>
+                </div>
+              )}
+            </>
           ) : (
             <div className="empty-state">
               <span className="empty-icon">
