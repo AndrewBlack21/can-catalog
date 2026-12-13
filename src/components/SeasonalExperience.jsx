@@ -53,6 +53,7 @@ export default function SeasonalExperience({ children }) {
     if (typeof window === 'undefined') return false;
     return window.matchMedia('(max-width: 700px), (pointer: coarse)').matches;
   });
+  const [isToggleCompact, setIsToggleCompact] = useState(false);
   const [snowEnabled, setSnowEnabled] = useState(() => {
     try { return window.localStorage.getItem('can-seasonal-snow') !== 'off'; }
     catch { return true; }
@@ -71,6 +72,13 @@ export default function SeasonalExperience({ children }) {
     // Compatibilidade com versões antigas do Safari/iOS.
     mobileQuery.addListener(updateDeviceType);
     return () => mobileQuery.removeListener(updateDeviceType);
+  }, []);
+
+  useEffect(() => {
+    const updateCompactState = () => setIsToggleCompact(window.scrollY > 180);
+    updateCompactState();
+    window.addEventListener('scroll', updateCompactState, { passive: true });
+    return () => window.removeEventListener('scroll', updateCompactState);
   }, []);
 
   const applyTheme = useCallback(data => {
@@ -211,7 +219,7 @@ export default function SeasonalExperience({ children }) {
             </div>
           )}
           {customization.snowEnabled !== false && customization.decoration !== 'none' && (
-            <button type="button" className="seasonal-snow-toggle" onClick={toggleSnow} aria-pressed={snowEnabled}
+            <button type="button" className={`seasonal-snow-toggle${isToggleCompact ? " is-compact" : ""}`} onClick={toggleSnow} aria-pressed={snowEnabled}
               aria-label={snowEnabled ? 'Desativar efeito decorativo' : 'Ativar efeito decorativo'} title={snowEnabled ? 'Desativar efeito' : 'Ativar efeito'}>
               {customization.decoration === 'snow' ? <Snowflake size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
               <span>{snowEnabled ? 'Efeito ligado' : 'Efeito desligado'}</span>

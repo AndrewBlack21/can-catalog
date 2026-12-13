@@ -39,7 +39,7 @@ function ProductCard({ product, priority = false }) {
             currentIsVideo ? (
               <video src={mediaUrl} muted playsInline preload="none" aria-label={product.name} />
             ) : (
-              <img src={mediaUrl} alt={currentMedia?.alt_text || product.name} loading={priority ? "eager" : "lazy"} decoding="async" fetchPriority={priority ? "high" : "auto"} width="640" height="640" />
+              <img src={mediaUrl} alt={currentMedia?.alt_text || product.name} loading={priority ? "eager" : "lazy"} decoding="async" fetchPriority={priority ? "high" : "auto"} width="640" height="640" sizes="(max-width: 700px) 50vw, (max-width: 1100px) 33vw, 25vw" />
             )
           ) : (
             <div className="image-placeholder"><span>CAN</span><small>FOTO DO PRODUTO</small></div>
