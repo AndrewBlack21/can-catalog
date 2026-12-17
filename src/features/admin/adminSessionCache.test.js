@@ -3,6 +3,7 @@ import {
   cacheAdmin,
   clearCachedAdmin,
   getCachedAdmin,
+  getCachedAdminUserId,
 } from './adminSessionCache.js';
 
 function createStorage() {
@@ -15,11 +16,12 @@ function createStorage() {
 }
 
 describe('admin session cache', () => {
-  it('keeps authorization for the same user throughout the tab session', () => {
+  it('keeps authorization for the same user and exposes the cached user id', () => {
     const storage = createStorage();
     cacheAdmin('admin-1', storage);
 
     expect(getCachedAdmin('admin-1', storage)).toBe(true);
+    expect(getCachedAdminUserId(storage)).toBe('admin-1');
   });
 
   it('does not reuse an admin entry for a different user', () => {
@@ -27,6 +29,7 @@ describe('admin session cache', () => {
     cacheAdmin('admin-1', storage);
 
     expect(getCachedAdmin('user-2', storage)).toBe(false);
+    expect(getCachedAdminUserId(storage)).toBeNull();
   });
 
   it('clears the cached authorization entry on sign-out', () => {
@@ -42,6 +45,6 @@ describe('admin session cache', () => {
     const storage = createStorage();
     storage.setItem('can-admin-session-v1', '{invalid');
 
-    expect(getCachedAdmin('admin-1', storage)).toBe(false);
+    expect(getCachedAdminUserId(storage)).toBeNull();
   });
 });
