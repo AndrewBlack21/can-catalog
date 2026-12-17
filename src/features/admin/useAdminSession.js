@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase.js';
-import { cacheAdmin, clearCachedAdmin, getCachedAdmin } from './adminSessionCache.js';
+import {
+  cacheAdmin,
+  clearCachedAdmin,
+  getCachedAdmin,
+  getCachedAdminUserId,
+} from './adminSessionCache.js';
 
 export default function useAdminSession() {
-  const [status, setStatus] = useState('checking');
+  const [status, setStatus] = useState(() => (
+    getCachedAdminUserId() ? 'authorized' : 'checking'
+  ));
   const [session, setSession] = useState(null);
   const requestIdRef = useRef(0);
-  const currentUserIdRef = useRef(null);
+  const currentUserIdRef = useRef(getCachedAdminUserId());
 
   useEffect(() => {
     let active = true;
@@ -26,8 +33,8 @@ export default function useAdminSession() {
 
       if (previousUserId && previousUserId !== userId) clearCachedAdmin();
 
-      // Reuse the admin authorization for this tab session. Supabase RLS
-      // remains responsible for protecting every database operation.
+      // A previously authorized browser session remains mounted while Supabase
+      // restores/refreshes auth. RLS still protects all database operations.
       if (getCachedAdmin(userId)) {
         setStatus('authorized');
         return;
@@ -71,10 +78,10 @@ export default function useAdminSession() {
         return;
       }
 
-      if (event === 'SIGNED_OUT' || !nextUserId) clearCachedAdmin();
+      if (event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && !nextUserId)) {
+        clearCachedAdmin();
+      }
 
-      // INITIAL_SESSION is the single source of truth on startup. Avoid a
-      // parallel getSession() call, which caused duplicate permission checks.
       queueMicrotask(() => {
         if (active) void verifyAdmin(nextSession);
       });
