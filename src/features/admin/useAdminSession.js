@@ -26,8 +26,8 @@ export default function useAdminSession() {
 
       if (previousUserId && previousUserId !== userId) clearCachedAdmin();
 
-      // A browser-tab restore can remount React. Reuse a recent admin check,
-      // but always rely on Supabase RLS for authorization of protected data.
+      // Reuse the admin authorization for this tab session. Supabase RLS
+      // remains responsible for protecting every database operation.
       if (getCachedAdmin(userId)) {
         setStatus('authorized');
         return;
