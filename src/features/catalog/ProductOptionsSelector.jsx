@@ -11,12 +11,14 @@ export function calculateOptionPrice(option) {
 
 export function calculateSelectionTotal(option, quantity = 1) {
   const discountedPrice = calculateOptionPrice(option);
-  return option?.option_type === "single" ? discountedPrice * Math.max(1, Number(quantity) || 1) : discountedPrice;
+  const hasSingleVariablePiece = option?.option_type === "kit" && (option?.product_option_items || []).length === 1;
+  return option?.option_type === "single" || hasSingleVariablePiece ? discountedPrice * Math.max(0, Number(quantity) || 0) : discountedPrice;
 }
 
 export function getOptionPriceBreakdown(option, quantity = 1) {
   const unitBase = Math.max(0, Number(option?.price || 0));
-  const count = option?.option_type === "single" ? Math.max(1, Number(quantity) || 1) : 1;
+  const hasSingleVariablePiece = option?.option_type === "kit" && (option?.product_option_items || []).length === 1;
+  const count = option?.option_type === "single" ? Math.max(1, Number(quantity) || 1) : hasSingleVariablePiece ? Math.max(0, Number(quantity) || 0) : 1;
   const baseTotal = unitBase * count;
   const total = calculateSelectionTotal(option, count);
   return { baseTotal, discountTotal: Math.max(0, baseTotal - total), total };
@@ -55,16 +57,22 @@ export default function ProductOptionsSelector({ options, onChange, availableCol
   const [name, setName] = useState("");
   const [color, setColor] = useState(availableColors[0] || "");
   const selected = options.find(option => option.id === selectedId) || options[0];
-  const breakdown = useMemo(() => selected ? getOptionPriceBreakdown(selected, quantity) : { baseTotal: 0, discountTotal: 0, total: 0 }, [selected, quantity]);
+  const effectiveQuantity = selected?.option_type === "kit" && (selected.product_option_items || []).length === 1
+    ? Number(quantities[selected.product_option_items[0].id] || 0)
+    : quantity;
+  const breakdown = useMemo(() => selected ? getOptionPriceBreakdown(selected, effectiveQuantity) : { baseTotal: 0, discountTotal: 0, total: 0 }, [selected, effectiveQuantity]);
   const valid = selected && isSelectionValid(selected, quantities, customization, quantity, name, color, customizationEnabled);
 
   function emit(option, nextQuantities, nextCustomization, nextQuantity, nextName, nextColor) {
-    const price = getOptionPriceBreakdown(option, nextQuantity);
+    const effectiveCount = option.option_type === "kit" && (option.product_option_items || []).length === 1
+      ? Number(nextQuantities[option.product_option_items[0].id] || 0)
+      : nextQuantity;
+    const price = getOptionPriceBreakdown(option, effectiveCount);
     onChange({
       option,
       items: Object.fromEntries((option.product_option_items || []).map(item => [item.name, nextQuantities[item.id] || 0])),
       customization: { ...nextCustomization, ...(customizationEnabled ? { nome: nextName } : {}), ...(availableColors.length ? { cor: nextColor } : {}) },
-      quantity: nextQuantity,
+      quantity: effectiveCount,
       baseTotal: price.baseTotal,
       discountTotal: price.discountTotal,
       total: price.total,
