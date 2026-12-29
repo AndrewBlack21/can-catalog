@@ -1,27 +1,41 @@
 const number = (import.meta.env.VITE_WHATSAPP_NUMBER || '5513997092751').replace(/\D/g, '');
 
+function money(value) {
+  return Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
 function buildProductDetails(product, customization = '', selection = null) {
+  const selectedCustomization = selection?.customization || {};
   if (selection?.option) {
     const option = selection.option;
-    const discount = Number(option.price || 0) - Number(selection.total || 0);
+    const base = Number(selection.baseTotal ?? option.price ?? 0);
+    const total = Number(selection.total ?? option.price ?? 0);
+    const discount = Number(selection.discountTotal ?? Math.max(0, base - total));
     return [
       `Produto: ${product.name}`,
       `Opção: ${option.name} (${option.option_type === 'kit' ? 'Kit' : 'Avulso'})`,
-      `Preço base: ${Number(option.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`,
-      discount > 0 ? `Desconto: ${discount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : null,
-      `Total: ${Number(selection.total).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`,
+      option.option_type === 'single' ? `Quantidade: ${Number(selection.quantity || 1)}` : null,
+      `Preço base: ${money(base)}`,
+      discount > 0 ? `Desconto: ${money(discount)}` : 'Desconto: R$ 0,00',
+      `Total: ${money(total)}`,
       Object.entries(selection.items || {}).filter(([, quantity]) => Number(quantity) > 0).length
         ? 'Peças: ' + Object.entries(selection.items).filter(([, quantity]) => Number(quantity) > 0).map(([name, quantity]) => `${name}: ${quantity}`).join(', ')
         : null,
-      Object.entries(selection.customization || {}).map(([key, value]) => `${key}: ${value}`).join('\n') || null,
+      selectedCustomization.nome ? `Nome para personalizar: ${selectedCustomization.nome}` : null,
+      selectedCustomization.cor ? `Cor escolhida: ${selectedCustomization.cor}` : null,
+      Object.entries(selectedCustomization).filter(([key, value]) => !['nome', 'cor'].includes(key) && String(value).trim()).map(([key, value]) => `${key}: ${value}`).join('\n') || null,
       customization ? `Personalização adicional: ${customization}` : null,
       `Link: ${window.location.origin}/produto/${product.slug}`
     ].filter(Boolean);
   }
-  const price = product.price_mode === 'quote' ? 'Preço sob consulta' : `Preço: ${Number(product.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`;
+  const price = product.price_mode === 'quote' ? 'Preço sob consulta' : `Preço: ${money(product.price)}`;
   return [
     `Produto: ${product.name}`,
     price,
+    selection?.quantity ? `Quantidade: ${selection.quantity}` : null,
+    selectedCustomization.nome ? `Nome para personalizar: ${selectedCustomization.nome}` : null,
+    selectedCustomization.cor ? `Cor escolhida: ${selectedCustomization.cor}` : null,
+    Object.entries(selectedCustomization).filter(([key, value]) => !['nome', 'cor'].includes(key) && String(value).trim()).map(([key, value]) => `${key}: ${value}`).join('\n') || null,
     customization ? `Personalização: ${customization}` : null,
     `Link: ${window.location.origin}/produto/${product.slug}`
   ].filter(Boolean);
