@@ -63,7 +63,7 @@ export default function ProductOptionsSelector({ options, onChange, availableCol
     onChange({
       option,
       items: Object.fromEntries((option.product_option_items || []).map(item => [item.name, nextQuantities[item.id] || 0])),
-      customization: { ...nextCustomization, ...(customizationEnabled ? { nome: nextName, cor: nextColor } : {}) },
+      customization: { ...nextCustomization, ...(customizationEnabled ? { nome: nextName } : {}), ...(availableColors.length ? { cor: nextColor } : {}) },
       quantity: nextQuantity,
       baseTotal: price.baseTotal,
       discountTotal: price.discountTotal,
