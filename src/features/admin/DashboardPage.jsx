@@ -9,6 +9,7 @@ import { formatCurrency } from '../../utils/formatCurrency.js';
 import { productMediaUrl } from '../../utils/productMediaUrl.js';
 import '../../styles/infinitepay.css';
 import '../../styles/admin-sidebar.css';
+import '../../styles/product-options.css';
 import SeasonalSettings from './SeasonalSettings.jsx';
 import ProductOptionsAdmin from './ProductOptionsAdmin.jsx';
 
