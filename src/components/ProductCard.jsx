@@ -18,7 +18,10 @@ function ProductCard({ product, priority = false }) {
   const optionPrices = activeOptions.map(option => {
     const base = Number(option.price || 0);
     const discount = Number(option.discount_value || 0);
-    return Math.max(0, base - (option.discount_type === "percent" ? base * discount / 100 : option.discount_type === "amount" ? discount : 0));
+    const unitPrice = Math.max(0, base - (option.discount_type === "percent" ? base * discount / 100 : option.discount_type === "amount" ? discount : 0));
+    const singlePieceKit = option.option_type === "kit" && (option.product_option_items || []).length === 1;
+    const quantity = singlePieceKit ? Math.max(1, Number(option.product_option_items[0].min_quantity || 0)) : 1;
+    return unitPrice * quantity;
   });
   const startingPrice = optionPrices.length ? Math.min(...optionPrices) : null;
   const mediaUrl = productMediaUrl(currentMedia, 640);
