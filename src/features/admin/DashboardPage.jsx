@@ -10,6 +10,7 @@ import { productMediaUrl } from '../../utils/productMediaUrl.js';
 import '../../styles/infinitepay.css';
 import '../../styles/admin-sidebar.css';
 import SeasonalSettings from './SeasonalSettings.jsx';
+import ProductOptionsAdmin from './ProductOptionsAdmin.jsx';
 
 const blankProduct = {
   name: '', slug: '', category_id: '', description: '', price_mode: 'fixed', price: '',
@@ -448,6 +449,7 @@ export default function DashboardPage() {
         <div className="admin-checkboxes"><label><input type="checkbox" checked={form.customization_enabled} onChange={e => setForm({...form, customization_enabled:e.target.checked})}/> Permite personalização</label><label><input type="checkbox" checked={form.featured} onChange={e => setForm({...form, featured:e.target.checked})}/> Destacar na vitrine</label><label><input type="checkbox" checked={form.published} onChange={e => setForm({...form, published:e.target.checked})}/> Publicar na vitrine</label></div>
         <div className="admin-form-actions"><button className="button button-dark" disabled={busy}><Save size={16}/>{busy ? 'Salvando...' : editingId ? 'Salvar alterações' : 'Cadastrar produto'}</button><button type="button" className="button button-outline" onClick={resetForm} disabled={busy}>Limpar formulário</button></div>
       </form>
+      {editingId && <ProductOptionsAdmin productId={editingId} disabled={busy} />}
     </section>
     <section className="admin-categories dashboard-categories"><div><h2>Categorias</h2><p>Crie categorias para organizar a vitrine.</p></div><form onSubmit={addCategory}><input value={categoryName} onChange={e => setCategoryName(e.target.value)} required maxLength={80} placeholder="Nova categoria"/><button className="button button-dark" disabled={busy}><PackagePlus size={16}/> Adicionar</button></form><div className="admin-category-list">{categoryCounts.map(c => <span key={c.id} className="admin-category-item"><strong>{c.name}</strong><small>{c.count} produto(s)</small>{!c.active && ' (inativa)'}<button type="button" className="admin-category-delete" onClick={() => deleteCategory(c)} disabled={busy || c.count > 0} title={c.count > 0 ? 'Reclassifique os produtos para remover' : 'Remover categoria'} aria-label={'Remover categoria '+c.name}>Remover</button></span>)}<span className={uncategorizedCount ? 'category-count-warning' : ''}><strong>Sem categoria</strong><small>{uncategorizedCount} produto(s)</small></span></div>
       {emptyCategories.length > 0 && <p className="category-admin-note">{emptyCategories.length} categoria(s) ainda sem produtos: {emptyCategories.map(item=>item.name).join(', ')}.</p>}</section>
