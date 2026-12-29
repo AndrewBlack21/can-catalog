@@ -74,8 +74,8 @@ describe("productWhatsAppUrl", () => {
     expect(message).toContain("Quantidade: 3");
     expect(message).toContain("Nome para personalizar: Ana");
     expect(message).toContain("Cor escolhida: Rosa");
-    expect(message).toMatch(/Preço base: R\\s*24,00/);
-    expect(message).toMatch(/Desconto: R\\s*6,00/);
-    expect(message).toMatch(/Total: R\\s*18,00/);
+    expect(message).toMatch(/Preço base: R\s*24,00/);
+    expect(message).toMatch(/Desconto: R\s*6,00/);
+    expect(message).toMatch(/Total: R\s*18,00/);
   });
 });
