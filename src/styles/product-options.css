@@ -20,3 +20,5 @@
 .product-option-customization input,.product-option-customization textarea{width:100%;padding:10px;border:1px solid var(--line);background:#fffefa;color:var(--ink)}
 .product-option-total{display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--line);color:var(--forest)}
 @media(max-width:600px){.admin-option-row{align-items:flex-start;flex-direction:column}.admin-option-item-fields{grid-template-columns:minmax(0,1fr) 65px 65px 32px}.admin-product-options{padding:14px}.product-options-selector{padding:14px}}
+
+.product-option-validation{color:#8b6530;font-size:11px}
