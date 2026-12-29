@@ -23,7 +23,10 @@ function ProductCard({ product, priority = false }) {
     const quantity = singlePieceKit ? Math.max(1, Number(option.product_option_items[0].min_quantity || 0)) : 1;
     return unitPrice * quantity;
   });
-  const startingPrice = optionPrices.length ? Math.min(...optionPrices) : null;
+  const singleOption = activeOptions.find(option => option.option_type === "single");
+  const startingPrice = singleOption
+    ? Math.max(0, Number(singleOption.price || 0) - (singleOption.discount_type === "percent" ? Number(singleOption.price || 0) * Number(singleOption.discount_value || 0) / 100 : singleOption.discount_type === "amount" ? Number(singleOption.discount_value || 0) : 0))
+    : optionPrices.length ? Math.min(...optionPrices) : null;
   const mediaUrl = productMediaUrl(currentMedia, 640);
   const currentIsVideo = currentMedia?.media_type === "video" || currentMedia?.cloudinary_resource_type === "video" || /\.(mp4|webm)(\?|$)/i.test(currentMedia?.cloudinary_url || currentMedia?.storage_path || "");
   const isNew = product.created_at && Date.now() - new Date(product.created_at).getTime() <= 30 * 24 * 60 * 60 * 1000;
