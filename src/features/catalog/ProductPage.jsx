@@ -41,7 +41,7 @@ export default function ProductPage() {
       }));
       setOptions(availableOptions);
       if (availableOptions[0]) {
-        setSelection({ option: availableOptions[0], items: {}, customization: {}, total: calculateOptionPrice(availableOptions[0]) });
+        setSelection({ option: availableOptions[0], items: {}, customization: {}, total: calculateOptionPrice(availableOptions[0]), isValid: availableOptions[0].option_type !== "kit" && !(availableOptions[0].customization_fields || []).some(field => field.required) });
       } else setSelection(null);
       setLoading(false);
     }
@@ -96,7 +96,7 @@ export default function ProductPage() {
                 <a className="infinitepay-button detail-infinitepay-cta" href={infinitePayUrl} target="_blank" rel="noopener noreferrer"><span className="infinitepay-button-mark" aria-hidden="true">i</span> Comprar pela InfinitePay <ExternalLink size={15}/></a>
                 <a className="button button-dark detail-cta" href={paymentWhatsAppUrl(product, customization)} target="_blank" rel="noreferrer"><MessageCircle size={18}/> Já realizei o pagamento — enviar dados pelo WhatsApp</a>
               </>}
-              {product.availability !== "unavailable" && (hasOptions || !infinitePayUrl) && <a className="button button-dark detail-cta" href={productWhatsAppUrl(product, customization, selection)} target="_blank" rel="noreferrer"><MessageCircle size={18}/> {hasOptions ? "Solicitar orçamento pelo WhatsApp" : "Consultar via WhatsApp"}</a>}
+              {product.availability !== "unavailable" && hasOptions && !selection?.isValid && <button type="button" className="button button-dark detail-cta" disabled><MessageCircle size={18}/> Complete a seleção para continuar</button>}\n              {product.availability !== "unavailable" && (hasOptions ? !!selection?.isValid : !infinitePayUrl) && <a className="button button-dark detail-cta" href={productWhatsAppUrl(product, customization, selection)} target="_blank" rel="noreferrer"><MessageCircle size={18}/> {hasOptions ? "Solicitar orçamento pelo WhatsApp" : "Consultar via WhatsApp"}</a>}
               <small className="detail-disclaimer">Disponibilidade final, personalização e prazo de produção serão confirmados no atendimento. Pagamentos pela InfinitePay serão conferidos antes da preparação do pedido.</small>
             </div>
           </div>
