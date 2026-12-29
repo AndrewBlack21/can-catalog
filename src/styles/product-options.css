@@ -149,3 +149,15 @@
 }
 
 .product-options-not-configured{margin:10px 0;padding:10px 12px;border-left:3px solid #8fa080;background:#eef0e6;color:#52634a;font-size:11px;line-height:1.5}
+
+/* Preview configurator contrast and selectable color swatches */
+.product-option-choice.active{background:#233a22;color:#fff;border-color:#233a22}
+.product-option-choice.active .product-option-plan-name,.product-option-choice.active .product-option-plan-price,.product-option-choice.active .product-option-plan-meta,.product-option-choice.active .product-option-plan-action{color:#fff}
+.product-option-choice.active .product-option-plan-price{font-weight:800;text-shadow:0 1px 1px #0005}
+.product-option-choice.active .product-option-selected{background:#eef0e6;color:#233a22}
+.product-option-color-picker>div{display:flex;flex-wrap:wrap;gap:8px}
+.product-option-color-picker button{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:6px 10px;border:1px solid #cbd3c4;border-radius:22px;background:#fff;color:#263322;cursor:pointer}
+.product-option-color-picker button.selected{border:2px solid #233a22;background:#eef0e6;box-shadow:0 0 0 2px #8fa080}
+.product-option-color-swatch{display:inline-block;width:18px;height:18px;flex:0 0 18px;border:1px solid #0003;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff40}
+.product-option-color-swatch[style*="255, 255, 255"]{border-color:#8a9383}
+@media(max-width:480px){.product-option-choice.active{padding:12px}}
