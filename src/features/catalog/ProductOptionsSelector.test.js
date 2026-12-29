@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { calculateOptionPrice, calculateSelectionTotal, getOptionPriceBreakdown } from "./ProductOptionsSelector.jsx";
+import { calculateOptionPrice, calculateSelectionTotal, getDefaultOption, getOptionPriceBreakdown } from "./ProductOptionsSelector.jsx";
 import { afterEach, vi } from "vitest";
 import { productWhatsAppUrl } from "../../utils/whatsapp.js";
+
+describe("getDefaultOption", () => {
+  it("opens with the individual option even when a kit is cheaper", () => {
+    const options = [{ id: "kit", option_type: "kit", price: 6 }, { id: "single", option_type: "single", price: 8 }];
+    expect(getDefaultOption(options).id).toBe("single");
+  });
+});
 
 describe("calculateOptionPrice", () => {
   it("keeps the fixed price when no discount is configured", () => {
@@ -26,6 +33,7 @@ describe("calculateSelectionTotal", () => {
     const single = { option_type: "single", price: 8 };
     expect(calculateSelectionTotal(single, 1)).toBe(8);
     expect(calculateSelectionTotal(single, 3)).toBe(24);
+    expect(getOptionPriceBreakdown(single, 1)).toEqual({ baseTotal: 8, discountTotal: 0, total: 8 });
     expect(getOptionPriceBreakdown(single, 3)).toEqual({ baseTotal: 24, discountTotal: 0, total: 24 });
   });
 
