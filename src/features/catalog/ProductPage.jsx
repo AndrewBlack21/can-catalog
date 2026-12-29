@@ -41,9 +41,16 @@ export default function ProductPage() {
         ...option,
         product_option_items: [...(option.product_option_items || [])].sort((a,b) => a.sort_order - b.sort_order)
       }));
-      setOptions(availableOptions);
-      if (availableOptions[0]) {
-        setSelection({ option: availableOptions[0], items: {}, customization: {}, total: calculateOptionPrice(availableOptions[0]), isValid: availableOptions[0].option_type !== "kit" && !(availableOptions[0].customization_fields || []).some(field => field.required) });
+      const previewOptions = data.slug === "topo-de-lapis"
+        ? [...availableOptions, ...(availableOptions.some(option => option.id === "preview-avulso-topo-lapis") ? [] : [{
+            id: "preview-avulso-topo-lapis", name: "Avulso (teste)", option_type: "single",
+            price: 8, discount_type: null, discount_value: null, customization_fields: [],
+            product_option_items: [], preview_only: true
+          }])]
+        : availableOptions;
+      setOptions(previewOptions);
+      if (previewOptions[0]) {
+        setSelection({ option: previewOptions[0], items: {}, customization: {}, total: calculateOptionPrice(previewOptions[0]), isValid: previewOptions[0].option_type !== "kit" && !(previewOptions[0].customization_fields || []).some(field => field.required) });
       } else setSelection(null);
       setLoading(false);
     }
@@ -101,7 +108,8 @@ export default function ProductPage() {
                 <a className="infinitepay-button detail-infinitepay-cta" href={infinitePayUrl} target="_blank" rel="noopener noreferrer"><span className="infinitepay-button-mark" aria-hidden="true">i</span> Comprar pela InfinitePay <ExternalLink size={15}/></a>
                 <a className={`button button-dark detail-cta${!freeCustomizationValid ? " is-disabled" : ""}`} href={freeCustomizationValid ? paymentWhatsAppUrl(product, customization, freeCustomization) : undefined} aria-disabled={!freeCustomizationValid} onClick={event=>{if(!freeCustomizationValid) event.preventDefault();}} target="_blank" rel="noreferrer"><MessageCircle size={18}/> {freeCustomizationValid ? "Já realizei o pagamento — enviar dados pelo WhatsApp" : "Informe o nome para continuar"}</a>
               </>}
-              {product.availability !== "unavailable" && hasOptions && !selection?.isValid && <button type="button" className="button button-dark detail-cta" disabled><MessageCircle size={18}/> Complete a seleção para continuar</button>}\n              {product.availability !== "unavailable" && (hasOptions ? !!selection?.isValid : !infinitePayUrl && freeCustomizationValid) && <a className="button button-dark detail-cta" href={productWhatsAppUrl(product, customization, hasOptions ? selection : freeCustomization)} target="_blank" rel="noreferrer"><MessageCircle size={18}/> {hasOptions ? "Solicitar orçamento pelo WhatsApp" : "Consultar via WhatsApp"}</a>}
+              {product.availability !== "unavailable" && hasOptions && !selection?.isValid && <button type="button" className="button button-dark detail-cta" disabled><MessageCircle size={18}/> Complete a seleção para continuar</button>}
+              {product.availability !== "unavailable" && (hasOptions ? !!selection?.isValid : !infinitePayUrl && freeCustomizationValid) && <a className="button button-dark detail-cta" href={productWhatsAppUrl(product, customization, hasOptions ? selection : freeCustomization)} target="_blank" rel="noreferrer"><MessageCircle size={18}/> {hasOptions ? "Solicitar orçamento pelo WhatsApp" : "Consultar via WhatsApp"}</a>}
               {product.availability !== "unavailable" && !hasOptions && !infinitePayUrl && product.customization_enabled && !freeCustomizationValid && <button type="button" className="button button-dark detail-cta" disabled><MessageCircle size={18}/> Informe o nome para continuar</button>}
               <small className="detail-disclaimer">Disponibilidade final, personalização e prazo de produção serão confirmados no atendimento. Pagamentos pela InfinitePay serão conferidos antes da preparação do pedido.</small>
             </div>
