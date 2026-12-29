@@ -82,4 +82,21 @@ describe("productWhatsAppUrl", () => {
     expect(message).toMatch(/Desconto: R\$\s*6,00/);
     expect(message).toMatch(/Total: R\$\s*18,00/);
   });
+
+  it("includes quantity and kit discount in the WhatsApp message", () => {
+    vi.stubGlobal("window", { location: { origin: "https://can.example" } });
+    const product = { name: "Topo de Lápis Personalizado com Nome", slug: "topo-de-lapis" };
+    const option = { name: "Kit de Topo", option_type: "kit", price: 8, discount_type: "amount", discount_value: 2, product_option_items: [{ id: "piece-1" }] };
+    const url = productWhatsAppUrl(product, "", {
+      option, quantity: 3, baseTotal: 24, discountTotal: 6, total: 18,
+      items: { "Topo": 3 }, customization: { nome: "Ana", cor: "Azul" }
+    });
+    const message = new URL(url).searchParams.get("text");
+    expect(message).toContain("Quantidade: 3");
+    expect(message).toContain("Preço base: R$ 24,00");
+    expect(message).toContain("Desconto: R$ 6,00");
+    expect(message).toContain("Total: R$ 18,00");
+    expect(message.match(/Nome para personalizar:/g)).toHaveLength(1);
+    expect(message.match(/Cor escolhida:/g)).toHaveLength(1);
+  });
 });
