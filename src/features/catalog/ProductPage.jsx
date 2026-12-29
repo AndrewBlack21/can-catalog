@@ -8,7 +8,7 @@ import { formatCurrency } from "../../utils/formatCurrency.js";
 import { productWhatsAppUrl, paymentWhatsAppUrl } from "../../utils/whatsapp.js";
 import { productMediaUrl } from "../../utils/productMediaUrl.js";
 import { getInfinitePayUrl } from "../../utils/infinitePay.js";
-import ProductOptionsSelector, { calculateOptionPrice } from "./ProductOptionsSelector.jsx";
+import ProductOptionsSelector, { calculateOptionPrice, getDefaultOption } from "./ProductOptionsSelector.jsx";
 import "../../styles/infinitepay.css";
 import "../../styles/product-options.css";
 
@@ -49,8 +49,9 @@ export default function ProductPage() {
           }])]
         : availableOptions;
       setOptions(previewOptions);
-      if (previewOptions[0]) {
-        setSelection({ option: previewOptions[0], items: {}, customization: {}, total: calculateOptionPrice(previewOptions[0]), isValid: previewOptions[0].option_type !== "kit" && !(previewOptions[0].customization_fields || []).some(field => field.required) });
+      const defaultOption = getDefaultOption(previewOptions);
+      if (defaultOption) {
+        setSelection({ option: defaultOption, items: {}, customization: {}, total: calculateOptionPrice(defaultOption), isValid: defaultOption.option_type !== "kit" && !(defaultOption.customization_fields || []).some(field => field.required) });
       } else setSelection(null);
       setLoading(false);
     }
