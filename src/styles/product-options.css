@@ -124,3 +124,26 @@
  .admin-wizard-summary .admin-wizard-summary-wide{grid-column:auto}
  .admin-wizard-actions button{flex:1}
 }
+
+
+/* Price breakdown, quantity and personalization controls */
+.product-option-total-breakdown{display:grid;gap:8px;padding-top:13px;border-top:1px solid var(--line)}
+.product-option-total-breakdown>div:not(.product-option-total){display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:11px}
+.product-option-total-breakdown>div:not(.product-option-total) strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.product-option-total-breakdown .product-option-total{margin-top:4px;padding-top:11px;border-top:1px solid var(--line)}
+.product-option-personalization label{color:var(--ink)}
+.product-option-color-picker{display:grid;gap:8px}
+.product-option-color-picker>span{font-size:11px;color:var(--muted)}
+.product-option-color-picker>div,.product-detail-color-picker>div{display:flex;flex-wrap:wrap;gap:8px}
+.product-option-color-picker button,.product-detail-color-picker button{min-height:36px;padding:8px 13px;border:1px solid var(--line);border-radius:22px;background:#fffefa;color:var(--ink);font-size:11px;cursor:pointer}
+.product-option-color-picker button.selected,.product-detail-color-picker button.selected{border:2px solid var(--forest);padding:7px 12px;background:#eef0e6;color:var(--forest);font-weight:700}
+.product-detail-custom-fields{display:grid;gap:12px}
+.product-detail-custom-fields label{display:grid;gap:6px;font-size:12px;color:var(--muted)}
+.product-detail-custom-fields input,.product-detail-custom-fields textarea{width:100%;padding:11px;border:1px solid var(--line);background:#fffefa;color:var(--ink)}
+.product-detail-color-picker{display:grid;gap:9px}
+.admin-options-status{display:inline-flex;align-self:start;width:max-content;max-width:100%;padding:4px 7px;border-radius:3px;background:#f1eee7;color:#80632e;font-size:9px}
+.admin-options-status.configured{background:#e9eee4;color:#42563b}
+@media(max-width:480px){
+ .product-option-total-breakdown .product-option-total>strong{font-size:21px}
+ .product-option-color-picker button,.product-detail-color-picker button{min-height:40px}
+}
