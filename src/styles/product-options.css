@@ -161,3 +161,15 @@
 .product-option-color-swatch{display:inline-block;width:18px;height:18px;flex:0 0 18px;border:1px solid #0003;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff40}
 .product-option-color-swatch[style*="255, 255, 255"]{border-color:#8a9383}
 @media(max-width:480px){.product-option-choice.active{padding:12px}}
+
+
+/* Garantir contraste nos dois estados dos cards de opção */
+.product-options-selector .product-option-choice:not(.active){background:#fffefa!important;color:#233a22!important;border-color:#cbd3c4}
+.product-options-selector .product-option-choice:not(.active) .product-option-plan-name,
+.product-options-selector .product-option-choice:not(.active) .product-option-plan-price{color:#233a22!important}
+.product-options-selector .product-option-choice:not(.active) .product-option-plan-meta{color:#52634a!important}
+.product-options-selector .product-option-choice.active{background:#233a22!important;color:#fff!important}
+.product-options-selector .product-option-choice.active .product-option-plan-name,
+.product-options-selector .product-option-choice.active .product-option-plan-price,
+.product-options-selector .product-option-choice.active .product-option-plan-meta,
+.product-options-selector .product-option-choice.active .product-option-plan-action{color:#fff!important}
