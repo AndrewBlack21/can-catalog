@@ -41,8 +41,8 @@ export default function ProductPage() {
         ...option,
         product_option_items: [...(option.product_option_items || [])].sort((a,b) => a.sort_order - b.sort_order)
       }));
-      const previewOptions = data.slug === "topo-de-lapis"
-        ? [...availableOptions, ...(availableOptions.some(option => option.id === "preview-avulso-topo-lapis") ? [] : [{
+      const previewOptions = data.name?.toLowerCase().includes("topo de lápis")
+        ? [...availableOptions, ...(availableOptions.some(option => option.option_type === "single") ? [] : [{
             id: "preview-avulso-topo-lapis", name: "Avulso (teste)", option_type: "single",
             price: 8, discount_type: null, discount_value: null, customization_fields: [],
             product_option_items: [], preview_only: true
