@@ -18,6 +18,8 @@ export default function ProductPage() {
   const [options, setOptions] = useState([]);
   const [selection, setSelection] = useState(null);
   const [customization, setCustomization] = useState("");
+  const [customName, setCustomName] = useState("");
+  const [customColor, setCustomColor] = useState("");
   const [loading, setLoading] = useState(true);
   const [mediaIndex, setMediaIndex] = useState(0);
 
@@ -30,7 +32,7 @@ export default function ProductPage() {
         .eq("slug", slug).eq("published", true).maybeSingle();
       if (!active) return;
       if (error || !data) { setProduct(null); setLoading(false); return; }
-      setProduct(data); setMediaIndex(0);
+      setProduct(data); setMediaIndex(0); setCustomColor(data.available_colors?.[0] || "");
       const { data: optionData } = await supabase.from("product_options")
         .select("id,name,option_type,price,discount_type,discount_value,customization_fields,product_option_items(id,name,min_quantity,max_quantity,sort_order)")
         .eq("product_id", data.id).eq("active", true).order("sort_order");
@@ -57,6 +59,7 @@ export default function ProductPage() {
   const currentIsVideo = currentMedia?.media_type === "video" || currentMedia?.cloudinary_resource_type === "video" || /\.(mp4|webm)(\?|$)/i.test(currentMedia?.cloudinary_url || currentMedia?.storage_path || "");
   const moveMedia = (direction) => setMediaIndex(index => (index + direction + media.length) % media.length);
   const selectedPrice = selection?.total ?? (product?.price_mode === "quote" ? null : product?.price);
+  const freeCustomization = { quantity: 1, customization: { nome: customName, cor: customColor, observações: customization } };
 
   return (
     <>
@@ -89,14 +92,14 @@ export default function ProductPage() {
               <p>{product.description}</p>
               <div className="detail-price">{product.price_mode === "quote" && !hasOptions ? "Preço sob consulta" : selectedPrice == null ? "Preço sob consulta" : formatCurrency(selectedPrice)}</div>
               <span className="availability-text">{product.availability === "made_to_order" ? "Produzido sob encomenda" : product.availability === "unavailable" ? "Indisponível" : "Disponível"}</span>
-              {product.available_colors?.length > 0 && <div className="detail-colors"><strong>Cores disponíveis</strong><div>{product.available_colors.map(color=><span key={color}>{color}</span>)}</div></div>}
-              {hasOptions && <ProductOptionsSelector key={product.id} options={options} onChange={setSelection}/>}
-              {!hasOptions && product.customization_enabled && <label className="custom-field">Como você gostaria de personalizar?<textarea value={customization} onChange={e=>setCustomization(e.target.value)} placeholder="Informe nome, cor ou outros detalhes..." rows={4}/></label>}
+              {product.available_colors?.length > 0 && !hasOptions && <div className="detail-colors product-detail-color-picker"><strong>Escolha a cor</strong><div role="group" aria-label="Cores disponíveis">{product.available_colors.map(color=><button type="button" key={color} className={customColor === color ? "selected" : ""} aria-pressed={customColor === color} onClick={()=>setCustomColor(color)}>{color}</button>)}</div></div>}
+              {hasOptions && <ProductOptionsSelector key={product.id} options={options} availableColors={product.available_colors || []} customizationEnabled={product.customization_enabled} onChange={setSelection}/>}
+              {!hasOptions && product.customization_enabled && <div className="custom-field product-detail-custom-fields"><label>Nome para personalizar<input value={customName} onChange={event=>setCustomName(event.target.value)} placeholder="Digite o nome"/></label><label>Observações adicionais<textarea value={customization} onChange={e=>setCustomization(e.target.value)} placeholder="Informe outros detalhes..." rows={3}/></label></div>}
               {product.availability !== "unavailable" && infinitePayUrl && <>
                 <a className="infinitepay-button detail-infinitepay-cta" href={infinitePayUrl} target="_blank" rel="noopener noreferrer"><span className="infinitepay-button-mark" aria-hidden="true">i</span> Comprar pela InfinitePay <ExternalLink size={15}/></a>
-                <a className="button button-dark detail-cta" href={paymentWhatsAppUrl(product, customization)} target="_blank" rel="noreferrer"><MessageCircle size={18}/> Já realizei o pagamento — enviar dados pelo WhatsApp</a>
+                <a className="button button-dark detail-cta" href={paymentWhatsAppUrl(product, customization, freeCustomization)} target="_blank" rel="noreferrer"><MessageCircle size={18}/> Já realizei o pagamento — enviar dados pelo WhatsApp</a>
               </>}
-              {product.availability !== "unavailable" && hasOptions && !selection?.isValid && <button type="button" className="button button-dark detail-cta" disabled><MessageCircle size={18}/> Complete a seleção para continuar</button>}\n              {product.availability !== "unavailable" && (hasOptions ? !!selection?.isValid : !infinitePayUrl) && <a className="button button-dark detail-cta" href={productWhatsAppUrl(product, customization, selection)} target="_blank" rel="noreferrer"><MessageCircle size={18}/> {hasOptions ? "Solicitar orçamento pelo WhatsApp" : "Consultar via WhatsApp"}</a>}
+              {product.availability !== "unavailable" && hasOptions && !selection?.isValid && <button type="button" className="button button-dark detail-cta" disabled><MessageCircle size={18}/> Complete a seleção para continuar</button>}\n              {product.availability !== "unavailable" && (hasOptions ? !!selection?.isValid : !infinitePayUrl) && <a className="button button-dark detail-cta" href={productWhatsAppUrl(product, customization, hasOptions ? selection : freeCustomization)} target="_blank" rel="noreferrer"><MessageCircle size={18}/> {hasOptions ? "Solicitar orçamento pelo WhatsApp" : "Consultar via WhatsApp"}</a>}
               <small className="detail-disclaimer">Disponibilidade final, personalização e prazo de produção serão confirmados no atendimento. Pagamentos pela InfinitePay serão conferidos antes da preparação do pedido.</small>
             </div>
           </div>
