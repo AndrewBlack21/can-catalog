@@ -90,7 +90,7 @@ export default function ProductPage() {
               <div className="detail-price">{product.price_mode === "quote" && !hasOptions ? "Preço sob consulta" : selectedPrice == null ? "Preço sob consulta" : formatCurrency(selectedPrice)}</div>
               <span className="availability-text">{product.availability === "made_to_order" ? "Produzido sob encomenda" : product.availability === "unavailable" ? "Indisponível" : "Disponível"}</span>
               {product.available_colors?.length > 0 && <div className="detail-colors"><strong>Cores disponíveis</strong><div>{product.available_colors.map(color=><span key={color}>{color}</span>)}</div></div>}
-              {hasOptions && <ProductOptionsSelector options={options} onChange={setSelection}/>}
+              {hasOptions && <ProductOptionsSelector key={product.id} options={options} onChange={setSelection}/>}
               {!hasOptions && product.customization_enabled && <label className="custom-field">Como você gostaria de personalizar?<textarea value={customization} onChange={e=>setCustomization(e.target.value)} placeholder="Informe nome, cor ou outros detalhes..." rows={4}/></label>}
               {product.availability !== "unavailable" && infinitePayUrl && <>
                 <a className="infinitepay-button detail-infinitepay-cta" href={infinitePayUrl} target="_blank" rel="noopener noreferrer"><span className="infinitepay-button-mark" aria-hidden="true">i</span> Comprar pela InfinitePay <ExternalLink size={15}/></a>
