@@ -71,7 +71,7 @@ INSERT INTO public.product_option_items (option_id, name, min_quantity, max_quan
 VALUES ('efefefef-efef-4fef-8fef-efefefefef05', 'Admin added item', 0, 1);
 SELECT is((SELECT count(*)::int FROM public.product_option_items WHERE option_id = 'efefefef-efef-4fef-8fef-efefefefef05' AND name = 'Admin added item'), 1, 'admin can create kit items');
 UPDATE public.product_options SET price = 55 WHERE id = 'efefefef-efef-4fef-8fef-efefefefef05';
-SELECT is((SELECT price::numeric FROM public.product_options WHERE id = 'efefefef-efef-4fef-8fef-efefefefef05'), 55, 'admin can update a product option');
+SELECT is((SELECT price::numeric FROM public.product_options WHERE id = 'efefefef-efef-4fef-8fef-efefefefef05'), 55::numeric, 'admin can update a product option');
 DELETE FROM public.product_options WHERE id = '14141414-1414-4414-8414-141414141411';
 SELECT is((SELECT count(*)::int FROM public.product_options WHERE id = '14141414-1414-4414-8414-141414141411'), 0, 'admin can delete a product option');
 DELETE FROM public.product_option_items WHERE id = '11111111-1111-4111-8111-111111111108';
