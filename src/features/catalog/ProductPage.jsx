@@ -32,7 +32,7 @@ export default function ProductPage() {
         .eq("slug", slug).eq("published", true).maybeSingle();
       if (!active) return;
       if (error || !data) { setProduct(null); setLoading(false); return; }
-      setProduct(data); setMediaIndex(0); setCustomColor(data.available_colors?.[0] || "");
+      setProduct(data); setMediaIndex(0); setCustomName(""); setCustomization(""); setCustomColor(data.available_colors?.[0] || "");
       const { data: optionData } = await supabase.from("product_options")
         .select("id,name,option_type,price,discount_type,discount_value,customization_fields,product_option_items(id,name,min_quantity,max_quantity,sort_order)")
         .eq("product_id", data.id).eq("active", true).order("sort_order");
