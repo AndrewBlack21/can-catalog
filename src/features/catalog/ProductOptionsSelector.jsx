@@ -12,7 +12,7 @@ export function calculateOptionPrice(option) {
 function isSelectionValid(option, quantities, customization) {
   const items = option?.product_option_items || [];
   const hasChosenPiece = items.some(item => Number(quantities[item.id] || 0) > 0);
-  const quantitiesValid = items.every(item => Number(quantities[item.id] || 0) >= Number(item.min_quantity || 0));
+  const quantitiesValid = items.every(item => { const quantity = Number(quantities[item.id] || 0); return quantity === 0 || quantity >= Number(item.min_quantity || 0); });
   const requiredFieldsValid = (option?.customization_fields || [])
     .filter(field => field.required)
     .every(field => String(customization[field.key] || "").trim().length > 0);
@@ -42,7 +42,7 @@ export default function ProductOptionsSelector({ options, onChange }) {
     emit(option, nextQuantities, nextCustomization);
   }
   function updateQuantity(item, value) {
-    const next = Math.max(Number(item.min_quantity || 0), Math.min(Number(item.max_quantity || 1), Number(value) || 0));
+    const requested = Number(value) || 0;\n    const next = requested <= 0 ? 0 : Math.max(Number(item.min_quantity || 0), Math.min(Number(item.max_quantity || 1), requested));
     const nextQuantities = { ...quantities, [item.id]: next };
     setQuantities(nextQuantities);
     emit(selected, nextQuantities, customization);
