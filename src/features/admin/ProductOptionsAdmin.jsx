@@ -48,7 +48,7 @@ export default function ProductOptionsAdmin({ productId, disabled = false }) {
     if (form.discount_type && (!Number.isFinite(discount) || discount < 0 || (form.discount_type === "percent" && discount > 100) || (form.discount_type === "amount" && discount > price))) {
       setError("Confira o desconto: percentual até 100% ou valor até o preço da opção."); return;
     }
-    const cleanItems = items.filter(item => item.name.trim()).map((item, index) => ({
+    const cleanItems = (form.option_type === "kit" ? items : []).filter(item => item.name.trim()).map((item, index) => ({
       name: item.name.trim(), min_quantity: Number(item.min_quantity), max_quantity: Number(item.max_quantity), sort_order: index
     }));
     if (form.option_type === "kit" && !cleanItems.length) { setError("Cadastre pelo menos uma peça para o kit."); return; }
