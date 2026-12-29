@@ -22,15 +22,19 @@ describe("calculateOptionPrice", () => {
 });
 
 describe("calculateSelectionTotal", () => {
-  it("multiplies an individual unit price by the selected quantity", () => {
-    expect(calculateSelectionTotal({ option_type: "single", price: 6 }, 3)).toBe(18);
-    expect(calculateSelectionTotal({ option_type: "single", price: 6 }, 10)).toBe(60);
+  it("calculates the test individual price for one and three pieces", () => {
+    const single = { option_type: "single", price: 8 };
+    expect(calculateSelectionTotal(single, 1)).toBe(8);
+    expect(calculateSelectionTotal(single, 3)).toBe(24);
+    expect(getOptionPriceBreakdown(single, 3)).toEqual({ baseTotal: 24, discountTotal: 0, total: 24 });
   });
 
   it("multiplies a variable single-piece kit by its selected piece quantity", () => {
     const kit = { option_type: "kit", price: 8, discount_type: "amount", discount_value: 2, product_option_items: [{ id: "piece-1", min_quantity: 0, max_quantity: 100 }] };
+    expect(calculateSelectionTotal(kit, 1)).toBe(6);
     expect(calculateSelectionTotal(kit, 3)).toBe(18);
-    expect(calculateSelectionTotal(kit, 10)).toBe(60);
+    expect(getOptionPriceBreakdown(kit, 1)).toEqual({ baseTotal: 8, discountTotal: 2, total: 6 });
+    expect(getOptionPriceBreakdown(kit, 3)).toEqual({ baseTotal: 24, discountTotal: 6, total: 18 });
   });
 
   it("keeps a multi-piece kit at its fixed option price", () => {
@@ -74,8 +78,8 @@ describe("productWhatsAppUrl", () => {
     expect(message).toContain("Quantidade: 3");
     expect(message).toContain("Nome para personalizar: Ana");
     expect(message).toContain("Cor escolhida: Rosa");
-    expect(message).toMatch(/Preço base: R\s*24,00/);
-    expect(message).toMatch(/Desconto: R\s*6,00/);
-    expect(message).toMatch(/Total: R\s*18,00/);
+    expect(message).toMatch(/Preço base: R\$\s*24,00/);
+    expect(message).toMatch(/Desconto: R\$\s*6,00/);
+    expect(message).toMatch(/Total: R\$\s*18,00/);
   });
 });
