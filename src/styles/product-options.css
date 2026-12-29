@@ -147,3 +147,5 @@
  .product-option-total-breakdown .product-option-total>strong{font-size:21px}
  .product-option-color-picker button,.product-detail-color-picker button{min-height:40px}
 }
+
+.product-options-not-configured{margin:10px 0;padding:10px 12px;border-left:3px solid #8fa080;background:#eef0e6;color:#52634a;font-size:11px;line-height:1.5}
