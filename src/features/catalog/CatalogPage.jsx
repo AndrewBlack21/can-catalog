@@ -295,14 +295,18 @@ export default function CatalogPage() {
                 <Search size={22} />
               </span>
               <h3>
-                {isSupabaseConfigured
-                  ? "Estamos preparando a vitrine."
-                  : "Novidades chegando em breve."}
+                {query.trim() || category !== "all" || availabilityFilter !== "all" || customOnly
+                  ? "Nenhum produto encontrado."
+                  : isSupabaseConfigured
+                    ? "Estamos preparando a vitrine."
+                    : "Novidades chegando em breve."}
               </h3>
               <p>
-                {isSupabaseConfigured
-                  ? "Assim que os produtos forem cadastrados e publicados, eles aparecerão aqui."
-                  : "Os produtos reais da CAN Group serão exibidos aqui assim que o banco de dados estiver conectado."}
+                {query.trim() || category !== "all" || availabilityFilter !== "all" || customOnly
+                  ? "Tente outro termo ou remova algum filtro para ver mais produtos."
+                  : isSupabaseConfigured
+                    ? "Assim que os produtos forem cadastrados e publicados, eles aparecerão aqui."
+                    : "Os produtos reais da CAN Group serão exibidos aqui assim que o banco de dados estiver conectado."}
               </p>
             </div>
           )}
