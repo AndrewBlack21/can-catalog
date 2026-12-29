@@ -212,12 +212,12 @@ export default function ProductOptionsAdmin({ productId, disabled = false }) {
             <label>Nome que aparecerá para o cliente<input required maxLength={100} value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} placeholder={form.option_type === "kit" ? "Ex.: Kit com 4 peças" : "Ex.: Unidade"}/></label>
             <label>Preço desta opção (R$)<input type="number" min="0" step="0.01" required value={form.price} onChange={event => setForm({ ...form, price: event.target.value })} placeholder="Ex.: 50,00"/></label>
           </div>
-          <div className="admin-wizard-tip">O preço informado é o valor desta opção. A quantidade de peças não muda esse preço automaticamente.</div>
+          <div className="admin-wizard-tip">{form.option_type === "single" ? "Este é o preço por unidade. O total será calculado pela quantidade escolhida pelo cliente." : "Se o kit tiver uma única peça, o preço será multiplicado pela quantidade. Se tiver várias peças, o preço será do kit completo."}</div>
         </div>}
 
         {step === 1 && <div className="admin-wizard-panel">
           <h5>{form.option_type === "kit" ? "O que vem dentro do kit?" : "Esta opção não precisa de composição"}</h5>
-          <p>{form.option_type === "kit" ? "Adicione as peças e indique a quantidade mínima e máxima que o cliente poderá escolher." : "Como você escolheu peça avulsa, pode seguir para a próxima etapa."}</p>
+          <p>{form.option_type === "kit" ? "Adicione as peças e indique a quantidade mínima e máxima. Para um kit fechado com 10 unidades, informe mínimo 10 e máximo 10: o seletor ficará travado nessa quantidade. Com uma única peça e quantidade variável, o preço será por unidade." : "Como você escolheu peça avulsa, pode seguir para a próxima etapa."}</p>
           {form.option_type === "kit" && <div className="admin-option-items">
             {items.map((item, index) => <div className="admin-option-item-card" key={index}>
               <label>Nome da peça<input value={item.name} onChange={event => setItems(current => current.map((value, i) => i === index ? { ...value, name: event.target.value } : value))} placeholder={"Ex.: Peça " + (index + 1)}/></label>
