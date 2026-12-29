@@ -24,9 +24,11 @@ function ProductCard({ product, priority = false }) {
     return unitPrice * quantity;
   });
   const singleOption = activeOptions.find(option => option.option_type === "single");
+  const previewSinglePrice = product.name?.toLowerCase().includes("topo de lápis") && !singleOption ? 8 : null;
   const startingPrice = singleOption
     ? Math.max(0, Number(singleOption.price || 0) - (singleOption.discount_type === "percent" ? Number(singleOption.price || 0) * Number(singleOption.discount_value || 0) / 100 : singleOption.discount_type === "amount" ? Number(singleOption.discount_value || 0) : 0))
-    : optionPrices.length ? Math.min(...optionPrices) : null;
+    : previewSinglePrice !== null ? previewSinglePrice
+      : optionPrices.length ? Math.min(...optionPrices) : null;
   const mediaUrl = productMediaUrl(currentMedia, 640);
   const currentIsVideo = currentMedia?.media_type === "video" || currentMedia?.cloudinary_resource_type === "video" || /\.(mp4|webm)(\?|$)/i.test(currentMedia?.cloudinary_url || currentMedia?.storage_path || "");
   const isNew = product.created_at && Date.now() - new Date(product.created_at).getTime() <= 30 * 24 * 60 * 60 * 1000;
