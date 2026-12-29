@@ -637,6 +637,3 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 
 .admin-category-item{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.admin-category-delete{padding:5px 8px;border:1px solid #e4cfc7;background:transparent;color:#80594d;font-size:10px;cursor:pointer}.admin-category-delete:disabled{opacity:.45;cursor:not-allowed}.admin-category-delete:not(:disabled):hover{background:#f3e8e3}
 
-
-/* Product option editor and configurator */
-@import "./product-options.css";
