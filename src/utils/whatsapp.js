@@ -14,7 +14,7 @@ function buildProductDetails(product, customization = '', selection = null) {
     return [
       `Produto: ${product.name}`,
       `Opção: ${option.name} (${option.option_type === 'kit' ? 'Kit' : 'Avulso'})`,
-      option.option_type === 'single' ? `Quantidade: ${Number(selection.quantity || 1)}` : null,
+      (option.option_type === 'single' || (option.option_type === 'kit' && (option.product_option_items || []).length === 1)) ? `Quantidade: ${Number(selection.quantity || 1)}` : null,
       `Preço base: ${money(base)}`,
       discount > 0 ? `Desconto: ${money(discount)}` : 'Desconto: R$ 0,00',
       `Total: ${money(total)}`,
