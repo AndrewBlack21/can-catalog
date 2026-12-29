@@ -42,7 +42,8 @@ export default function ProductOptionsSelector({ options, onChange }) {
     emit(option, nextQuantities, nextCustomization);
   }
   function updateQuantity(item, value) {
-    const requested = Number(value) || 0;\n    const next = requested <= 0 ? 0 : Math.max(Number(item.min_quantity || 0), Math.min(Number(item.max_quantity || 1), requested));
+    const requested = Number(value) || 0;
+    const next = requested <= 0 ? 0 : Math.max(Number(item.min_quantity || 0), Math.min(Number(item.max_quantity || 1), requested));
     const nextQuantities = { ...quantities, [item.id]: next };
     setQuantities(nextQuantities);
     emit(selected, nextQuantities, customization);
