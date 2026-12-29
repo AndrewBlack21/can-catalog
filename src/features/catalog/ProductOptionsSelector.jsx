@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Minus, Plus, Sparkles } from "lucide-react";
 import { formatCurrency } from "../../utils/formatCurrency.js";
 
+export function getDefaultOption(options = []) {
+  return options.find(option => option.option_type === "single") || options[0] || null;
+}
+
 export function calculateOptionPrice(option) {
   const base = Number(option?.price || 0);
   const discount = Number(option?.discount_value || 0);
@@ -55,8 +59,9 @@ function isSelectionValid(option, quantities, customization, quantity, name, col
 }
 
 export default function ProductOptionsSelector({ options, onChange, availableColors = [], customizationEnabled = false }) {
-  const [selectedId, setSelectedId] = useState(options[0]?.id || "");
-  const [quantities, setQuantities] = useState(() => initialQuantities(options[0]));
+  const defaultOption = getDefaultOption(options);
+  const [selectedId, setSelectedId] = useState(defaultOption?.id || "");
+  const [quantities, setQuantities] = useState(() => initialQuantities(defaultOption));
   const [quantity, setQuantity] = useState(1);
   const [customization, setCustomization] = useState({});
   const [name, setName] = useState("");
@@ -201,7 +206,7 @@ export default function ProductOptionsSelector({ options, onChange, availableCol
       {selected.option_type === "kit" && !valid && <small className="product-option-validation">Confira a composição e preencha os campos obrigatórios.</small>}
       <div className="product-option-total-breakdown">
         <div><span>Valor base</span><strong>{formatCurrency(breakdown.baseTotal)}</strong></div>
-        <div><span>Desconto</span><strong>− {formatCurrency(breakdown.discountTotal)}</strong></div>
+        {breakdown.discountTotal > 0 && <div><span>Desconto</span><strong>− {formatCurrency(breakdown.discountTotal)}</strong></div>}
         <div className="product-option-total"><span><small>TOTAL</small>Total</span><strong>{formatCurrency(breakdown.total)}</strong></div>
       </div>
     </section>
