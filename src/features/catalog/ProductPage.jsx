@@ -59,7 +59,7 @@ export default function ProductPage() {
   const currentIsVideo = currentMedia?.media_type === "video" || currentMedia?.cloudinary_resource_type === "video" || /\.(mp4|webm)(\?|$)/i.test(currentMedia?.cloudinary_url || currentMedia?.storage_path || "");
   const moveMedia = (direction) => setMediaIndex(index => (index + direction + media.length) % media.length);
   const selectedPrice = selection?.total ?? (product?.price_mode === "quote" ? null : product?.price);
-  const freeCustomization = { quantity: 1, customization: { nome: customName, cor: customColor, observações: customization } };
+  const freeCustomization = { quantity: 1, customization: { nome: customName, cor: customColor } };
   const freeCustomizationValid = !product?.customization_enabled || (customName.trim().length > 0 && (!product?.available_colors?.length || !!customColor));
 
   return (
