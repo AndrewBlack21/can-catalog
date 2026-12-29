@@ -159,7 +159,7 @@ export default function ProductOptionsAdmin({ productId, disabled = false }) {
         <div>
           <span className="admin-options-eyebrow">VENDA DO SEU PRODUTO</span>
           <h3>Opções de compra e kits</h3>
-          <p>Crie opções para o cliente escolher. Preços de teste são editáveis: altere valor, desconto e composição antes de salvar.</p>
+          <p>Crie opções para o cliente escolher. A opção “Avulso (teste)” do Preview é provisória. Para editar o preço, cadastre uma opção “Avulso” aqui; ela substituirá automaticamente a opção provisória.</p>
         </div>
         <span className="admin-options-count">{options.length} {options.length === 1 ? "opção cadastrada" : "opções cadastradas"}</span>
       </div>
@@ -212,7 +212,7 @@ export default function ProductOptionsAdmin({ productId, disabled = false }) {
             <label>Nome que aparecerá para o cliente<input required maxLength={100} value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} placeholder={form.option_type === "kit" ? "Ex.: Kit com 4 peças" : "Ex.: Unidade"}/></label>
             <label>Preço desta opção (R$)<input type="number" min="0" step="0.01" required value={form.price} onChange={event => setForm({ ...form, price: event.target.value })} placeholder="Ex.: 50,00"/></label>
           </div>
-          <div className="admin-wizard-tip"><strong>Preço de teste editável:</strong> os valores informados aqui podem ser alterados a qualquer momento. {form.option_type === "single" ? "Este é o preço por unidade. O total será calculado pela quantidade escolhida pelo cliente." : "Se o kit tiver uma única peça, o preço será multiplicado pela quantidade. Se tiver várias peças, o preço será do kit completo."}</div>
+          <div className="admin-wizard-tip"><strong>Preço de teste:</strong> para editar o valor de “Avulso (teste)” do Preview, cadastre uma opção avulsa com o preço desejado; ao existir uma opção avulsa salva, ela substitui a provisória. {form.option_type === "single" ? "Este é o preço por unidade. O total será calculado pela quantidade escolhida pelo cliente." : "Se o kit tiver uma única peça, o preço será multiplicado pela quantidade. Se tiver várias peças, o preço será do kit completo."}</div>
         </div>}
 
         {step === 1 && <div className="admin-wizard-panel">
