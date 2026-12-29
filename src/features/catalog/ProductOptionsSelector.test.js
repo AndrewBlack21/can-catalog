@@ -93,9 +93,9 @@ describe("productWhatsAppUrl", () => {
     });
     const message = new URL(url).searchParams.get("text");
     expect(message).toContain("Quantidade: 3");
-    expect(message).toContain("Preço base: R$ 24,00");
-    expect(message).toContain("Desconto: R$ 6,00");
-    expect(message).toContain("Total: R$ 18,00");
+    expect(message).toMatch(/Preço base: R\$\s*24,00/);
+    expect(message).toMatch(/Desconto: R\$\s*6,00/);
+    expect(message).toMatch(/Total: R\$\s*18,00/);
     expect(message.match(/Nome para personalizar:/g)).toHaveLength(1);
     expect(message.match(/Cor escolhida:/g)).toHaveLength(1);
   });
