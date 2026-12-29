@@ -30,8 +30,13 @@ function getDiscountLabel(option) {
   return option.discount_type === "percent" ? `${value}% OFF` : `-${formatCurrency(value)}`;
 }
 
+function colorValue(value) {
+  const colors = { vermelho:"#dc2626", red:"#dc2626", azul:"#2563eb", blue:"#2563eb", verde:"#16a34a", green:"#16a34a", amarelo:"#eab308", yellow:"#eab308", rosa:"#ec4899", pink:"#ec4899", roxo:"#9333ea", purple:"#9333ea", laranja:"#f97316", orange:"#f97316", preto:"#171717", black:"#171717", branco:"#ffffff", white:"#ffffff", cinza:"#9ca3af", gray:"#9ca3af", grey:"#9ca3af", marrom:"#92400e", brown:"#92400e" };
+  return colors[String(value || "").trim().toLowerCase()] || value;
+}
+
 function initialQuantities(option) {
-  return Object.fromEntries((option?.product_option_items || []).map(item => [item.id, Number(item.min_quantity || 0)]));
+  return Object.fromEntries((option?.product_option_items || []).map(item => [item.id, Math.max(Number(item.min_quantity || 0), 1)]));
 }
 
 function isSelectionValid(option, quantities, customization, quantity, name, color, customizationEnabled) {
@@ -182,7 +187,7 @@ export default function ProductOptionsSelector({ options, onChange, availableCol
         <strong>Personalize seu pedido</strong>
         {customizationEnabled && <label>Nome para personalizar<input value={name} onChange={event => updateName(event.target.value)} placeholder="Digite o nome"/></label>}
         {availableColors.length > 0 && <div className="product-option-color-picker"><span>Escolha a cor</span><div role="group" aria-label="Cores disponíveis">
-          {availableColors.map(value => <button key={value} type="button" className={color === value ? "selected" : ""} aria-pressed={color === value} onClick={() => updateColor(value)}>{value}</button>)}
+          {availableColors.map(value => <button key={value} type="button" className={color === value ? "selected" : ""} aria-pressed={color === value} onClick={() => updateColor(value)}><span className="product-option-color-swatch" style={{ backgroundColor: colorValue(value) }} aria-hidden="true" />{value}</button>)}
         </div></div>}
       </div>}
 
