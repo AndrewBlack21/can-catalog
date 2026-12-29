@@ -1,3 +1,15 @@
+-- The live database may not have the helper from the original schema bootstrap.
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
 -- CAN Catalog: fixed-price product options and configurable kit contents.
 -- This migration is intentionally additive. Existing products keep their current behavior.
 
