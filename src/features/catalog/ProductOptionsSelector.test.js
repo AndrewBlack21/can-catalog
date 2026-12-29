@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateOptionPrice, calculateSelectionTotal, getOptionPriceBreakdown } from "./ProductOptionsSelector.jsx";
+import { afterEach, vi } from "vitest";
+import { productWhatsAppUrl } from "../../utils/whatsapp.js";
 
 describe("calculateOptionPrice", () => {
   it("keeps the fixed price when no discount is configured", () => {
@@ -48,5 +50,32 @@ describe("getOptionPriceBreakdown", () => {
     const kit = { option_type: "kit", price: 8, discount_type: "amount", discount_value: 2, product_option_items: [{ id: "piece-1", min_quantity: 0, max_quantity: 100 }] };
     expect(getOptionPriceBreakdown(kit, 3)).toEqual({ baseTotal: 24, discountTotal: 6, total: 18 });
     expect(getOptionPriceBreakdown(kit, 10)).toEqual({ baseTotal: 80, discountTotal: 20, total: 60 });
+  });
+});
+
+
+describe("productWhatsAppUrl", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("includes quantity, name, color, base price, discount and total", () => {
+    vi.stubGlobal("window", { location: { origin: "https://can.example" } });
+    const product = { name: "Topo de Lápis Personalizado com Nome", slug: "topo-de-lapis" };
+    const option = { name: "Avulso", option_type: "single", price: 8 };
+    const url = productWhatsAppUrl(product, "", {
+      option,
+      quantity: 3,
+      baseTotal: 24,
+      discountTotal: 6,
+      total: 18,
+      items: {},
+      customization: { nome: "Ana", cor: "Rosa" }
+    });
+    const message = new URL(url).searchParams.get("text");
+    expect(message).toContain("Quantidade: 3");
+    expect(message).toContain("Nome para personalizar: Ana");
+    expect(message).toContain("Cor escolhida: Rosa");
+    expect(message).toContain("Preço base: R$ 24,00");
+    expect(message).toContain("Desconto: R$ 6,00");
+    expect(message).toContain("Total: R$ 18,00");
   });
 });
