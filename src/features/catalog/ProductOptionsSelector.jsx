@@ -134,7 +134,9 @@ export default function ProductOptionsSelector({ options, onChange, availableCol
       <div className="product-option-choices" role="group" aria-label="Opções de compra">
         {options.map(option => {
           const active = selected.id === option.id;
-          const price = calculateOptionPrice(option);
+          const isSinglePieceKit = option.option_type === "kit" && (option.product_option_items || []).length === 1;
+          const defaultCount = isSinglePieceKit ? Math.max(1, Number(option.product_option_items[0].min_quantity || 0)) : 1;
+          const price = calculateSelectionTotal(option, defaultCount);
           const discountLabel = getDiscountLabel(option);
           const pieceCount = (option.product_option_items || []).length;
           return (
