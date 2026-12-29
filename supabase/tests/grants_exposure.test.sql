@@ -1,11 +1,13 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(71);
+SELECT plan(87);
 
 -- Anonymous visitors: only the public catalog read surface is granted.
 SELECT ok(has_table_privilege('anon', 'public.categories', 'SELECT'), 'anon can read categories');
 SELECT ok(has_column_privilege('anon', 'public.products', 'name', 'SELECT'), 'anon can read public product fields');
 SELECT ok(has_table_privilege('anon', 'public.product_images', 'SELECT'), 'anon can read product media metadata');
+SELECT ok(has_table_privilege('anon', 'public.product_options', 'SELECT'), 'anon can read public product options subject to RLS');
+SELECT ok(has_table_privilege('anon', 'public.product_option_items', 'SELECT'), 'anon can read public kit items subject to RLS');
 SELECT ok(has_table_privilege('anon', 'public.campaigns', 'SELECT'), 'anon can read campaign rows subject to RLS');
 SELECT ok(has_table_privilege('anon', 'public.campaign_products', 'SELECT'), 'anon can read campaign-product rows subject to RLS');
 SELECT ok(has_column_privilege('anon', 'public.site_seasonal_settings', 'theme', 'SELECT'), 'anon can read public seasonal settings fields');
@@ -34,6 +36,12 @@ SELECT ok(has_table_privilege('authenticated', 'public.site_seasonal_settings', 
 SELECT ok(NOT has_table_privilege('anon', 'public.products', 'INSERT'), 'anon cannot insert products');
 SELECT ok(NOT has_table_privilege('anon', 'public.products', 'UPDATE'), 'anon cannot update products');
 SELECT ok(NOT has_table_privilege('anon', 'public.product_images', 'DELETE'), 'anon cannot delete product media');
+SELECT ok(NOT has_table_privilege('anon', 'public.product_options', 'INSERT'), 'anon cannot insert product options');
+SELECT ok(NOT has_table_privilege('anon', 'public.product_options', 'UPDATE'), 'anon cannot update product options');
+SELECT ok(NOT has_table_privilege('anon', 'public.product_options', 'DELETE'), 'anon cannot delete product options');
+SELECT ok(NOT has_table_privilege('anon', 'public.product_option_items', 'INSERT'), 'anon cannot insert kit items');
+SELECT ok(NOT has_table_privilege('anon', 'public.product_option_items', 'UPDATE'), 'anon cannot update kit items');
+SELECT ok(NOT has_table_privilege('anon', 'public.product_option_items', 'DELETE'), 'anon cannot delete kit items');
 SELECT ok(NOT has_table_privilege('anon', 'public.site_seasonal_settings', 'UPDATE'), 'anon cannot change seasonal settings');
 SELECT ok(NOT has_table_privilege('anon', 'public.sales', 'INSERT'), 'anon cannot insert sales');
 SELECT ok(NOT has_table_privilege('anon', 'public.can_expenses', 'INSERT'), 'anon cannot insert expenses');
@@ -69,6 +77,14 @@ SELECT ok(has_table_privilege('authenticated', 'public.product_print_details', '
 SELECT ok(has_table_privilege('authenticated', 'public.product_print_details', 'INSERT'), 'authenticated has print details insert privilege');
 SELECT ok(has_table_privilege('authenticated', 'public.products', 'INSERT'), 'authenticated has product insert privilege');
 SELECT ok(has_table_privilege('authenticated', 'public.product_images', 'INSERT'), 'authenticated has product media insert privilege');
+SELECT ok(has_table_privilege('authenticated', 'public.product_options', 'SELECT'), 'authenticated can read product options');
+SELECT ok(has_table_privilege('authenticated', 'public.product_options', 'INSERT'), 'authenticated can insert product options');
+SELECT ok(has_table_privilege('authenticated', 'public.product_options', 'UPDATE'), 'authenticated can update product options');
+SELECT ok(has_table_privilege('authenticated', 'public.product_options', 'DELETE'), 'authenticated can delete product options');
+SELECT ok(has_table_privilege('authenticated', 'public.product_option_items', 'SELECT'), 'authenticated can read kit items');
+SELECT ok(has_table_privilege('authenticated', 'public.product_option_items', 'INSERT'), 'authenticated can insert kit items');
+SELECT ok(has_table_privilege('authenticated', 'public.product_option_items', 'UPDATE'), 'authenticated can update kit items');
+SELECT ok(has_table_privilege('authenticated', 'public.product_option_items', 'DELETE'), 'authenticated can delete kit items');
 SELECT ok(has_table_privilege('authenticated', 'public.campaigns', 'INSERT'), 'authenticated has campaign insert privilege');
 SELECT ok(has_table_privilege('authenticated', 'public.campaign_products', 'INSERT'), 'authenticated has campaign-product insert privilege');
 SELECT ok(has_table_privilege('authenticated', 'public.site_seasonal_settings', 'SELECT'), 'authenticated can read seasonal settings');
