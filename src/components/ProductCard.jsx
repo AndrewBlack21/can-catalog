@@ -14,6 +14,21 @@ function ProductCard({ product, priority = false }) {
   const media = useMemo(() => [...(product.product_images || [])].filter(item => item.cloudinary_url || (typeof item.storage_path === "string" && (/^https?:\/\//i.test(item.storage_path)))).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)), [product.product_images]);
   const currentMedia = media[mediaIndex];
   const infinitePayUrl = getInfinitePayUrl(product.infinitepay_product_url);
+  const activeOptions = (product.product_options || []).filter(option => option.active !== false);
+  const optionPrices = activeOptions.map(option => {
+    const base = Number(option.price || 0);
+    const discount = Number(option.discount_value || 0);
+    const unitPrice = Math.max(0, base - (option.discount_type === "percent" ? base * discount / 100 : option.discount_type === "amount" ? discount : 0));
+    const singlePieceKit = option.option_type === "kit" && (option.product_option_items || []).length === 1;
+    const quantity = singlePieceKit ? Math.max(1, Number(option.product_option_items[0].min_quantity || 0)) : 1;
+    return unitPrice * quantity;
+  });
+  const singleOption = activeOptions.find(option => option.option_type === "single");
+  const previewSinglePrice = product.name?.toLowerCase().includes("topo de lápis") && !singleOption ? 8 : null;
+  const startingPrice = singleOption
+    ? Math.max(0, Number(singleOption.price || 0) - (singleOption.discount_type === "percent" ? Number(singleOption.price || 0) * Number(singleOption.discount_value || 0) / 100 : singleOption.discount_type === "amount" ? Number(singleOption.discount_value || 0) : 0))
+    : previewSinglePrice !== null ? previewSinglePrice
+      : optionPrices.length ? Math.min(...optionPrices) : null;
   const mediaUrl = productMediaUrl(currentMedia, 640);
   const currentIsVideo = currentMedia?.media_type === "video" || currentMedia?.cloudinary_resource_type === "video" || /\.(mp4|webm)(\?|$)/i.test(currentMedia?.cloudinary_url || currentMedia?.storage_path || "");
   const isNew = product.created_at && Date.now() - new Date(product.created_at).getTime() <= 30 * 24 * 60 * 60 * 1000;
@@ -64,9 +79,9 @@ function ProductCard({ product, priority = false }) {
         {description.length > 105 && <button type="button" className="product-more" aria-expanded={descriptionExpanded} onClick={() => setDescriptionExpanded(expanded => !expanded)}>{descriptionExpanded ? "Menos" : "Mais"}</button>}
         {product.available_colors?.length > 0 && <div className="product-colors"><small>Cores:</small>{product.available_colors.map(color => <span key={color}>{color}</span>)}</div>}
         <div className={`product-bottom${infinitePayUrl && product.availability !== "unavailable" ? " has-infinitepay" : ""}`}>
-          <strong>{product.price_mode === "quote" ? "Sob consulta" : formatCurrency(product.price)}</strong>
+          <strong>{startingPrice !== null ? "A partir de " + formatCurrency(startingPrice) : product.price_mode === "quote" ? "Sob consulta" : formatCurrency(product.price)}</strong>
           <Link className="product-details-link" to={`/produto/${product.slug}`}>Ver detalhes <ArrowUpRight size={15}/></Link>
-          {infinitePayUrl && product.availability !== "unavailable" && <a className="infinitepay-button" href={infinitePayUrl} target="_blank" rel="noopener noreferrer" aria-label={`Comprar ${product.name} pela InfinitePay`}><span className="infinitepay-button-mark" aria-hidden="true">i</span><span className="infinitepay-button-label">Comprar pela InfinitePay</span><ArrowUpRight size={15}/></a>}
+          {infinitePayUrl && !activeOptions.length && product.availability !== "unavailable" && <a className="infinitepay-button" href={infinitePayUrl} target="_blank" rel="noopener noreferrer" aria-label={`Comprar ${product.name} pela InfinitePay`}><span className="infinitepay-button-mark" aria-hidden="true">i</span><span className="infinitepay-button-label">Comprar pela InfinitePay</span><ArrowUpRight size={15}/></a>}
         </div>
       </div>
     </article>

@@ -52,7 +52,7 @@ export default function CatalogPage() {
         const [productResult, categoryResult] = await Promise.all([
           client
             .from("products")
-            .select("id,name,slug,description,price,price_mode,availability,featured,featured_order,customization_enabled,created_at,category_id,sales_count,infinitepay_product_url,categories(name),product_images(id,storage_path,cloudinary_url,cloudinary_resource_type,media_type,sort_order,alt_text)")
+            .select("id,name,slug,description,price,price_mode,availability,featured,featured_order,customization_enabled,created_at,category_id,sales_count,infinitepay_product_url,categories(name),product_options(id,price,discount_type,discount_value,active,option_type,product_option_items(min_quantity,max_quantity)),product_images(id,storage_path,cloudinary_url,cloudinary_resource_type,media_type,sort_order,alt_text)")
             .eq("published", true)
             .order("featured", { ascending: false })
             .order("featured_order", { ascending: true, nullsFirst: false })
@@ -295,14 +295,18 @@ export default function CatalogPage() {
                 <Search size={22} />
               </span>
               <h3>
-                {isSupabaseConfigured
-                  ? "Estamos preparando a vitrine."
-                  : "Novidades chegando em breve."}
+                {query.trim() || category !== "all" || availabilityFilter !== "all" || customOnly
+                  ? "Nenhum produto encontrado."
+                  : isSupabaseConfigured
+                    ? "Estamos preparando a vitrine."
+                    : "Novidades chegando em breve."}
               </h3>
               <p>
-                {isSupabaseConfigured
-                  ? "Assim que os produtos forem cadastrados e publicados, eles aparecerão aqui."
-                  : "Os produtos reais da CAN Group serão exibidos aqui assim que o banco de dados estiver conectado."}
+                {query.trim() || category !== "all" || availabilityFilter !== "all" || customOnly
+                  ? "Tente outro termo ou remova algum filtro para ver mais produtos."
+                  : isSupabaseConfigured
+                    ? "Assim que os produtos forem cadastrados e publicados, eles aparecerão aqui."
+                    : "Os produtos reais da CAN Group serão exibidos aqui assim que o banco de dados estiver conectado."}
               </p>
             </div>
           )}

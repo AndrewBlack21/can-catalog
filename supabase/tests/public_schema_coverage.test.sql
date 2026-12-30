@@ -15,8 +15,8 @@ SELECT ok(
   'every public table has row-level security enabled'
 );
 
--- Table-wide anonymous SELECT is reserved for the two tables whose complete
--- row shape is public. Products and seasonal settings are column-scoped.
+-- Table-wide anonymous SELECT is reserved for public catalog lookup tables
+-- whose complete row shape is intentionally public. Products and seasonal settings are column-scoped.
 SELECT ok(
   NOT EXISTS (
     SELECT 1
@@ -25,7 +25,7 @@ SELECT ok(
     WHERE n.nspname = 'public'
       AND c.relkind IN ('r', 'p')
       AND has_table_privilege('anon', c.oid, 'SELECT')
-      AND c.relname NOT IN ('categories', 'product_images', 'campaigns', 'campaign_products')
+      AND c.relname NOT IN ('categories', 'product_images', 'campaigns', 'campaign_products', 'product_options', 'product_option_items')
   ),
   'anon has no unexpected table-wide SELECT grants in public'
 );
@@ -61,6 +61,8 @@ SELECT ok(
         'product_images',
         'campaigns',
         'campaign_products',
+        'product_options',
+        'product_option_items',
         'products',
         'site_seasonal_settings'
       )
