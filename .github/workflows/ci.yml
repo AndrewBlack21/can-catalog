@@ -26,7 +26,7 @@ jobs:
         run: |
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           TARGET_BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
-          if [ "$TARGET_BRANCH" = "feature/redesign-admin" ] && ! git diff --quiet -- package-lock.json; then
+          if { [ "$TARGET_BRANCH" = "feature/redesign-admin" ] || [ "$TARGET_BRANCH" = "feature/configurador-kits-test" ]; } && ! git diff --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add package-lock.json
